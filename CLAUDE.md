@@ -38,6 +38,7 @@ SQLite file kept on the device. It is hosted as static files on GitHub Pages
 | `sw.js` | Service worker: answers from cache, refreshes in the background |
 | `lib/sqlite/` | `@sqlite.org/sqlite-wasm` 3.54.1, copied from its `dist/` |
 | `fonts/` | IBM Plex Sans Hebrew, hebrew + latin subsets, 400 and 600 |
+| `tests/` | End-to-end test and its synthetic database; not part of the app |
 
 ## How it works
 
@@ -63,16 +64,22 @@ SQLite file kept on the device. It is hosted as static files on GitHub Pages
 python3 -m http.server 8000      # then open http://localhost:8000/
 ```
 
-`private/test.mjs` is an end-to-end run in headless Chrome at phone size
+```
+cd tests && npm install && npm test
+```
+
+`tests/test.mjs` is an end-to-end run in headless Chrome at phone size
 (36 checks: import, facets, search, edit, attachments, reload, offline,
 backup/erase/restore, Airtable fetch against a stand-in API, delete, language,
-second tab). See `private/README.md`. It depends on the owner's real database,
-so it cannot be committed; a version with a synthetic database is the first
-item in `docs/ROADMAP.md`.
+second tab). It builds its own small synthetic logbook (`buildSeed()`), so it
+needs no private data. It needs Node 22.13+ (`node:sqlite`), Google Chrome and
+`zip`/`unzip`, and uses ports 8765 and 8766. Screenshots and the generated
+files land in `tests/out/`, which is git-ignored. Keep the fixture synthetic:
+no real rows or Airtable ids.
 
 When changing layout, take screenshots at 390×844 in both languages and in
-dark mode, and check that nothing is wider than the viewport (a wide element
-once blanked the whole page in right-to-left).
+dark mode (the test saves these), and check that nothing is wider than the
+viewport (a wide element once blanked the whole page in right-to-left).
 
 ## Deploy
 

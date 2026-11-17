@@ -6,3 +6,4 @@ private/
 *-backup-*.zip
 .DS_Store
 node_modules/
+tests/out/
