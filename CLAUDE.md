@@ -69,7 +69,7 @@ cd tests && npm install && npm test
 ```
 
 `tests/test.mjs` is an end-to-end run in headless Chrome at phone size
-(36 checks: import, facets, search, edit, attachments, reload, offline,
+(39 checks: import, facets, search, edit, coordinates, attachments, reload, offline,
 backup/erase/restore, Airtable fetch against a stand-in API, delete, language,
 second tab). It builds its own small synthetic logbook (`buildSeed()`), so it
 needs no private data. It needs Node 22.13+ (`node:sqlite`), Google Chrome and

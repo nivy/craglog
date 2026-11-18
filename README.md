@@ -68,7 +68,7 @@ table with `col = ''`:
 | Column | Meaning |
 | --- | --- |
 | `label` | Name shown instead of the table or column name |
-| `widget` | `text`, `textarea`, `date`, `number` or `select` |
+| `widget` | `text`, `textarea`, `date`, `number`, `select` or `geo` |
 | `facet` | `1` shows the column as filter chips above the list |
 | `hidden` | `1` moves the column under "More details" and out of the form |
 | `position` | Order of tables and of columns |
@@ -76,11 +76,16 @@ table with `col = ''`:
 
 Table options: `lead` (column shown in the fixed first slot of each line, or
 `count:<table>.<column>` to count rows that point here), `list` (columns shown
-under the name), `sort` (for example `date DESC`), `labelCol`.
+under the name), `sort` (for example `date DESC`), `labelCol`, `filesFirst`
+(`true` shows a row's files above the rows that point at it).
 
 Column options: `choices` (fixed list for a `select`), `scope` (limit a
 `select`'s suggestions to rows sharing another column's value), `facetSort`
 (`value` to order chips by value instead of by count).
+
+A `geo` column holds coordinates as text, `latitude, longitude` (the form
+Google Maps copies), and the row page adds links that open the point in Waze
+and in Google Maps.
 
 Other `_` tables: `_files` (one row per attachment: table, row id, file name,
 stored path) and `_meta` (key/value: `title`, `lang` = `en` or `he`,

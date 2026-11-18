@@ -40,7 +40,8 @@ function buildSeed(file) {
   const db = new DatabaseSync(file);
   db.exec(`
     CREATE TABLE sites (
-      id INTEGER PRIMARY KEY, name TEXT NOT NULL, location TEXT, notes TEXT,
+      id INTEGER PRIMARY KEY, name TEXT NOT NULL, name_en TEXT, slug TEXT UNIQUE, area TEXT, coords TEXT,
+      location TEXT, approach TEXT, notes TEXT,
       created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')), airtable_id TEXT UNIQUE);
     CREATE TABLE routes (
       id INTEGER PRIMARY KEY, name TEXT NOT NULL,
@@ -57,10 +58,10 @@ function buildSeed(file) {
       PRIMARY KEY (tbl, col));
     CREATE TABLE _meta (key TEXT PRIMARY KEY, value TEXT);
 
-    INSERT INTO sites (name, location, notes, airtable_id) VALUES
-      ('${SITE}', 'Twenty minutes on foot from the car park', 'Shade after noon', 'recSite1'),
-      ('Sample Wall', NULL, NULL, 'recSite2'),
-      ('Test Boulders', 'Behind the village', NULL, 'recSite3');
+    INSERT INTO sites (name, name_en, slug, area, coords, location, approach, notes, airtable_id) VALUES
+      ('${SITE}', 'Example Cliff', 'example-cliff', 'North', '31.5, 35.4', 'Above the car park', 'Follow the red marks up the gully, twenty minutes', 'Shade after noon', 'recSite1'),
+      ('Sample Wall', NULL, 'sample-wall', 'South', NULL, NULL, NULL, NULL, 'recSite2'),
+      ('Test Boulders', NULL, 'test-boulders', 'South', NULL, 'Behind the village', NULL, NULL, 'recSite3');
     INSERT INTO routes (name, site_id, sector, number, grade, date, status, notes, airtable_id) VALUES
       ('סדק ראשון', 1, 'הקיר הצפוני', 1, '5c', '2026-01-10', 'on-sight', NULL, 'recRoute1'),
       ('Morning Slab', 1, 'הקיר הצפוני', 2, '6a', '2026-01-10', 'Flash', NULL, 'recRoute2'),
@@ -76,10 +77,15 @@ Topo https://example.org/topo', 'recRoute5'),
       ('Quickdraws', 12, '2022-09-15', 'OK', 'Two are worn');
 
     INSERT INTO _ui (tbl, col, label, widget, facet, hidden, position, options) VALUES
-      ('sites', '', 'אתרי טיפוס', NULL, 0, 0, 1, '{"lead":"count:routes.site_id","sort":"name"}'),
+      ('sites', '', 'אתרי טיפוס', NULL, 0, 0, 1, '{"lead":"count:routes.site_id","list":["name_en"],"sort":"name","filesFirst":true}'),
       ('sites', 'name', 'שם', NULL, 0, 0, 1, NULL),
-      ('sites', 'location', 'מיקום', 'textarea', 0, 0, 2, NULL),
-      ('sites', 'notes', 'הערות', 'textarea', 0, 0, 3, NULL),
+      ('sites', 'name_en', 'שם באנגלית', NULL, 0, 0, 2, NULL),
+      ('sites', 'area', 'אזור', 'select', 1, 0, 3, NULL),
+      ('sites', 'coords', 'נקודת ציון', 'geo', 0, 0, 4, NULL),
+      ('sites', 'location', 'מיקום', 'textarea', 0, 0, 5, NULL),
+      ('sites', 'approach', 'גישה', 'textarea', 0, 0, 6, NULL),
+      ('sites', 'notes', 'הערות', 'textarea', 0, 0, 7, NULL),
+      ('sites', 'slug', NULL, NULL, 0, 0, 8, NULL),
       ('sites', 'created_at', 'נוצר', NULL, 0, 1, 90, NULL),
       ('sites', 'airtable_id', NULL, NULL, 0, 1, 91, NULL),
       ('routes', '', 'מסלולים', NULL, 0, 0, 2, '{"lead":"grade","list":["status","site_id","sector","date"],"sort":"date DESC"}'),
@@ -229,6 +235,9 @@ try {
   await shot('06-sites');
   await page.locator('.line', { hasText: SITE }).click(); await page.waitForSelector('.row-title');
   check('site page lists its 4 routes', await page.locator('section.block .lines .line').count() === 4);
+  check('coordinates give Waze and Maps links', await page.locator('.geo a[href="https://waze.com/ul?ll=31.5,35.4&navigate=yes"]').count() === 1 && await page.locator('.geo a[href="https://www.google.com/maps/search/?api=1&query=31.5%2C35.4"]').count() === 1);
+  check('files come before the linked rows when the table asks for it', await page.evaluate(() => !!(document.querySelector('#file-input').compareDocumentPosition(document.querySelector('section.block .lines')) & Node.DOCUMENT_POSITION_FOLLOWING)));
+  check('an empty files section shows no stray text', !/null|undefined/.test(await page.locator('section.block', { has: page.locator('#file-input') }).innerText()));
   await shot('07-site');
   await page.locator('section.block h2 a.icon-btn').first().click(); await page.waitForSelector('#save');
   const siteSel = await page.locator('#f-site_id option:checked').innerText();

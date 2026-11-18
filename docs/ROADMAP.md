@@ -98,7 +98,36 @@ topos, read-only for most users, published by the maintainer) and a personal
 *log* (routes, gear, personal photos). That means two databases attached side
 by side, with personal rows pointing at guide sites by a stable id.
 
+## 4. Crag guide: info and guidebook scans
+
+Decided 2026-11-18.
+
+- **Crag info is columns on the crag table** in each person's database
+  (English name, `slug`, area, coordinates, approach). The app only supplies
+  generic pieces: the `geo` widget and the `filesFirst` table option. Done.
+- **One database for now.** SQLite cannot enforce links across database
+  files, and the app builds links, pickers and reverse lists from them. A
+  stable `slug` per crag keeps the guide/log split of section 3 mechanical.
+  The sahpool has room for a second file; attaching one is untried.
+- **Scans start as ordinary attachments** on the crag row: on the device,
+  offline, in the backup. On an iPhone the file picker should offer Google
+  Drive as a location (to confirm in the iPhone test).
+- **Cloud guide folder later**, one sub-folder per crag named by `slug`, with
+  a per-crag "keep offline" download that stays out of the personal backup.
+  Dropbox (private, lasting sign-in, 2 GB free) or a link-shared Google Drive
+  folder read with an API key (no sign-in, 15 GB free, unlisted rather than
+  private). Verified: the Drive API answers cross-origin requests from a
+  Pages origin. Not verified: listing and downloading a link-shared folder
+  with only an API key; Google's documentation does not state it, so it needs
+  a trial first. Drive with sign-in is rejected: tokens last about an hour
+  and `drive.readonly` is a restricted scope.
+- **Never GitHub** for scans: Pages is public and limited to 1 GB.
+- Facts (names, coordinates, grades, an approach in one's own words) can be
+  shared freely; scans cannot.
+
 ## Smaller items
+
+- A zoomable viewer with swipe between a row's images.
 
 - An "update available" hint when the service worker has fetched a new version.
 - Thumbnails for image attachments instead of decoding full images in grids.
