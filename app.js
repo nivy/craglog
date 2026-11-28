@@ -101,6 +101,17 @@ function richText(text) {
   return el;
 }
 
+// "31.5, 35.4" plus links that open the point in a navigation app.
+function geoLinks(text) {
+  const m = /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/.exec(String(text));
+  if (!m) return richText(text);
+  const link = (href, label) => h('a.btn', { href, target: '_blank', rel: 'noopener' }, label);
+  return h('div.geo', {},
+    h('span.num', { dir: 'ltr' }, `${m[1]}, ${m[2]}`),
+    link(`https://waze.com/ul?ll=${m[1]},${m[2]}&navigate=yes`, t('navWaze')),
+    link(`https://www.google.com/maps/search/?api=1&query=${m[1]}%2C${m[2]}`, t('navMaps')));
+}
+
 let toastTimer;
 function toast(msg) {
   const el = document.getElementById('toast');
@@ -436,7 +447,7 @@ async function filesSection(T, id) {
     });
     box.replaceChildren(
       h('h2', {}, t('files'), list.length ? h('span.count', {}, list.length) : null),
-      list.length ? grid : null,
+      list.length ? grid : '',
       h('div.row-actions', {},
         h('button.btn', { type: 'button', onclick: () => input.click() }, icon('plus'), t('addFiles')), status),
       input);
@@ -646,6 +657,7 @@ async function viewRow(T, id) {
     } else if (c.kind === 'select' && c.facet) body = pill(v);
     else if (c.kind === 'date') body = h('span.num', {}, fmtDate(v));
     else if (c.kind === 'number') body = h('span.num', {}, v);
+    else if (c.kind === 'geo') body = geoLinks(v);
     else body = richText(v);
     return h('div.field', {}, h('dt', {}, bdi(c.label)), h('dd', {}, body));
   }
@@ -658,6 +670,8 @@ async function viewRow(T, id) {
       h('h2.row-title', {}, bdi(r[T.labelCol] ?? '#' + id))),
     h('dl.fields', {}, main.map(field)));
 
+  const files = await filesSection(T, id);
+  if (T.options.filesFirst) node.append(files);
   for (const rel of T.reverse) {
     const R = table(rel.table);
     const rmaps = await labelMaps(R);
@@ -672,7 +686,7 @@ async function viewRow(T, id) {
       kids.length ? h('div.lines', {}, kids.map((k) => line(list, k, rmaps))) : null));
   }
 
-  node.append(await filesSection(T, id));
+  if (!T.options.filesFirst) node.append(files);
 
   if (hidden.some((c) => r[c.name] !== null && r[c.name] !== '')) {
     node.append(h('details.block', {}, h('summary', {}, t('details')), h('dl.fields', {}, hidden.map(field))));
