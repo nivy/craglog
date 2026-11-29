@@ -27,6 +27,7 @@ export const STRINGS = {
   deleteFileConfirm: 'למחוק את הקובץ?',
   share: 'שיתוף',
   open: 'פתיחה',
+  highlight: 'הדגשה',
   navWaze: 'Waze',
   navMaps: 'מפות',
   details: 'פרטים נוספים',

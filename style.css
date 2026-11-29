@@ -36,6 +36,7 @@
   --rope: #0b6b63;
   --on-rope: #ffffff;
   --danger: #b42318;
+  --mark: #ffe600;
   --pill-bg: 62% 90%;
   --pill-fg: 55% 24%;
   --bar-h: 3.25rem;
@@ -294,6 +295,9 @@ th { color: var(--muted); font-weight: 600; white-space: nowrap; }
 .viewer-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.875rem; color: var(--muted); }
 .viewer-body { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: auto; padding-bottom: env(safe-area-inset-bottom); }
 .viewer-body img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.marked, .marked svg { display: block; width: 100%; height: 100%; }
+.mark { stroke: var(--mark); }
+.mark-off .mark { display: none; }
 .viewer-doc { display: grid; justify-items: center; gap: 1rem; padding: 2rem; text-align: center; }
 #toast {
   position: fixed;

@@ -185,7 +185,11 @@ async function ensureAppTables() {
       id INTEGER PRIMARY KEY, tbl TEXT NOT NULL, row_id INTEGER NOT NULL, filename TEXT NOT NULL,
       mime TEXT, size INTEGER, path TEXT NOT NULL,
       created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')));
-    CREATE INDEX IF NOT EXISTS files_row ON _files(tbl, row_id);`);
+    CREATE INDEX IF NOT EXISTS files_row ON _files(tbl, row_id);
+    CREATE TABLE IF NOT EXISTS _marks (
+      id INTEGER PRIMARY KEY, file_id INTEGER NOT NULL, tbl TEXT NOT NULL, row_id INTEGER NOT NULL,
+      x REAL, y REAL, line TEXT);
+    CREATE INDEX IF NOT EXISTS marks_row ON _marks(tbl, row_id);`);
 }
 
 async function setMeta(key, val) {
@@ -363,6 +367,7 @@ async function storeFile(tbl, rowId, file) {
 async function deleteFileRow(f) {
   await rpc('deleteFile', { path: f.path });
   await exec('DELETE FROM _files WHERE id = ?', [f.id]);
+  await exec('DELETE FROM _marks WHERE file_id = ?', [f.id]);
 }
 
 function shareOrDownload(file) {
@@ -385,9 +390,35 @@ function download(file) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
+// A mark says that a picture stored on one row also shows another row, and where: a ring at x,y and a
+// tint along the line, in fractions of the picture. It is drawn over the picture, never into it.
+function markedPicture(url, f) {
+  const box = h('div.marked', { role: 'img', 'aria-label': f.filename });
+  const img = new Image();
+  img.onload = () => {
+    const w = img.naturalWidth, ht = img.naturalHeight;
+    let line = [];
+    try { line = JSON.parse(f.line) || []; } catch (e) { /* no line */ }
+    const points = line.map(([x, y]) => `${x * w},${y * ht}`).join(' ');
+    box.innerHTML = `<svg viewBox="0 0 ${w} ${ht}"><image href="${url}" width="${w}" height="${ht}"/>`
+      + '<g class="mark" fill="none" stroke-linecap="round" stroke-linejoin="round">'
+      + (points ? `<polyline points="${points}" stroke-width="${w * 0.009}" opacity="0.4"/>` : '')
+      + (f.x === null ? '' : `<circle cx="${f.x * w}" cy="${f.y * ht}" r="${w * 0.014}" stroke-width="${w * 0.0026}"/>`)
+      + '</g></svg>';
+  };
+  img.src = url;
+  return box;
+}
+
 function fileViewer(f, file, onDeleted) {
   const isImage = file && /^image\//.test(file.type || f.mime || '');
   const url = file ? URL.createObjectURL(file) : null;
+  const picture = isImage && f.marked && (f.x !== null || f.line) ? markedPicture(url, f) : null;
+  const toggle = picture && h('button.btn.ghost', {
+    type: 'button', id: 'viewer-mark', 'aria-pressed': 'true',
+    onclick: () => toggle.setAttribute('aria-pressed', String(!picture.classList.toggle('mark-off'))),
+  }, t('highlight'));
+  if (picture) picture.addEventListener('click', () => toggle.click());
   const close = () => { if (url) URL.revokeObjectURL(url); el.remove(); };
   const el = h('div.viewer', { role: 'dialog', 'aria-modal': 'true' },
     h('div.viewer-bar', {},
@@ -397,7 +428,9 @@ function fileViewer(f, file, onDeleted) {
         type: 'button',
         onclick: () => shareOrDownload(new File([file], f.filename, { type: file.type || f.mime || 'application/octet-stream' })),
       }, t('share')) : null,
-      h('button.btn.ghost.danger-text', {
+      toggle,
+      // A marked picture belongs to another row; it is deleted there.
+      f.marked ? null : h('button.btn.ghost.danger-text', {
         type: 'button', id: 'viewer-delete',
         onclick: async () => {
           if (!(await confirmSheet(t('deleteFileConfirm'), t('deleteFile')))) return;
@@ -409,18 +442,21 @@ function fileViewer(f, file, onDeleted) {
       }, t('delete'))),
     h('div.viewer-body', {},
       !file ? h('p.empty', {}, t('missingFile'))
-        : isImage ? h('img', { src: url, alt: f.filename })
+        : picture || (isImage ? h('img', { src: url, alt: f.filename })
           : h('div.viewer-doc', {},
             icon('file'),
             h('p', {}, bdi(f.filename), ' ', h('span.muted', {}, fmtBytes(f.size))),
-            h('a.btn.primary', { href: url, target: '_blank', rel: 'noopener' }, t('open')))));
+            h('a.btn.primary', { href: url, target: '_blank', rel: 'noopener' }, t('open'))))));
   document.body.append(el);
 }
 
 async function filesSection(T, id) {
   const box = h('section.block');
   async function refresh() {
-    const list = await rows('SELECT * FROM _files WHERE tbl = ? AND row_id = ? ORDER BY id', [T.name, id]);
+    const marked = await rows(`SELECT f.*, m.x, m.y, m.line, 1 AS marked FROM _marks m JOIN _files f ON f.id = m.file_id
+      WHERE m.tbl = ? AND m.row_id = ? ORDER BY m.id`, [T.name, id]);
+    const own = await rows('SELECT * FROM _files WHERE tbl = ? AND row_id = ? ORDER BY id', [T.name, id]);
+    const list = [...marked, ...own.filter((f) => !marked.some((m) => m.id === f.id))];
     const grid = h('div.files');
     for (const f of list) {
       const file = await readFile(f.path);
@@ -708,6 +744,7 @@ async function viewRow(T, id) {
       onclick: async () => {
         if (!(await confirmSheet(t('deleteRowConfirm'), t('deleteRow')))) return;
         for (const f of await rows('SELECT * FROM _files WHERE tbl = ? AND row_id = ?', [T.name, id])) await deleteFileRow(f);
+        await exec('DELETE FROM _marks WHERE tbl = ? AND row_id = ?', [T.name, id]);
         await exec(`DELETE FROM ${qi(T.name)} WHERE rowid = ?`, [id]);
         await markDirty();
         toast(t('deleted'));

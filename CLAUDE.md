@@ -50,6 +50,8 @@ SQLite file kept on the device. It is hosted as static files on GitHub Pages
 - **Attachments.** Rows in `_files`; bytes in OPFS at `craglog/files/<path>`.
   The worker writes them with sync access handles (Safari has not always had
   `createWritable`); the page reads them with `getFile()`.
+- **Marks.** A row in `_marks` shows a picture on a second row and can carry
+  a ring and a line, drawn as SVG over the picture (`markedPicture()`).
 - **Backup.** `buildBackup()` exports the database and stitches a zip from
   Blobs without copying files into memory. Saving is a second tap because the
   share sheet only opens straight from a tap.
@@ -69,7 +71,7 @@ cd tests && npm install && npm test
 ```
 
 `tests/test.mjs` is an end-to-end run in headless Chrome at phone size
-(36 checks: import, facets, search, edit, tags, coordinates, attachments, reload, offline,
+(37 checks: import, facets, search, edit, tags, coordinates, attachments, marks, reload, offline,
 backup/erase/restore, delete, second tab). It builds its own small synthetic logbook (`buildSeed()`), so it
 needs no private data. It needs Node 22.13+ (`node:sqlite`), Google Chrome and
 `zip`/`unzip`, and uses port 8765. Screenshots and the generated

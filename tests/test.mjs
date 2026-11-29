@@ -231,6 +231,17 @@ try {
   check('photo opens in the viewer', await page.locator('.viewer img').evaluate((i) => i.complete && i.naturalWidth === 10));
   await page.click('#viewer-close');
 
+  // 6b. the photo is marked as also showing a site
+  await sql("INSERT INTO _marks (file_id, tbl, row_id, x, y, line) SELECT id, 'sites', 1, 0.5, 0.5, '[[0.2,0.9],[0.3,0.1]]' FROM _files WHERE mime LIKE 'image/%'");
+  await page.goto(URL0 + '#/t/sites/1'); await page.waitForSelector('.file-tile');
+  await page.locator('.file-tile').click(); await page.waitForSelector('.viewer .mark circle');
+  const drawn = await page.locator('.viewer .mark polyline').isVisible() && await page.locator('#viewer-delete').count() === 0;
+  await shot('08b-marked');
+  await page.click('#viewer-mark');
+  check('a marked picture shows on the marked row, highlighted until switched off', drawn && !(await page.locator('.viewer .mark polyline').isVisible()));
+  await page.click('#viewer-close');
+  await page.goto(newRouteUrl); await page.waitForSelector('.file-tile');
+
   // 7. reload: data is still there
   await page.reload(); await ready(); await page.waitForSelector('.row-title');
   check('after reload the new route and its files are still there', (await text('.row-title')) === 'Test route' && await page.locator('.file-tile').count() === 2);
@@ -289,9 +300,9 @@ try {
   // 10. delete a row with files
   await page.goto(newRouteUrl); await page.waitForSelector('#delete-row');
   await page.click('#delete-row'); await page.click('#confirm-ok'); await page.waitForSelector('#row-count');
-  const left = await sql("SELECT (SELECT count(*) FROM routes WHERE name='Test route') || '|' || (SELECT count(*) FROM _files WHERE tbl='routes')");
+  const left = await sql("SELECT (SELECT count(*) FROM routes WHERE name='Test route') || '|' || (SELECT count(*) FROM _files WHERE tbl='routes') || '|' || (SELECT count(*) FROM _marks)");
   const onDisk = await page.evaluate(async () => { const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('craglog')).getDirectoryHandle('files'); let n = 0; for await (const _ of d.keys()) n++; return n; });
-  check('deleting a row removes its files from the device', /0\|0$/.test(left) && onDisk === 0, left.split('\n').pop() + ' files on device: ' + onDisk);
+  check('deleting a row removes its files and their marks from the device', /0\|0\|0$/.test(left) && onDisk === 0, left.split('\n').pop() + ' files on device: ' + onDisk);
 
   // 11. SQL page
   await sql('SELECT grade, count(*) AS n FROM routes GROUP BY 1 ORDER BY 2 DESC');

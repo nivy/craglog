@@ -109,6 +109,10 @@ Decided 2026-11-18.
   files, and the app builds links, pickers and reverse lists from them. A
   stable `slug` per crag keeps the guide/log split of section 3 mechanical.
   The sahpool has room for a second file; attaching one is untried.
+- **Guide pages are pictures with marks.** A script outside the app turns a
+  guidebook PDF into one picture per page, attaches each to its row and
+  writes `_marks` so a route opens the picture with its line highlighted.
+  The app part is done; marking by hand in the app is not built.
 - **Scans start as ordinary attachments** on the crag row: on the device,
   offline, in the backup. On an iPhone the file picker should offer Google
   Drive as a location (to confirm in the iPhone test).
