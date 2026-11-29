@@ -44,6 +44,11 @@ function buildSeed(file) {
       facet INTEGER DEFAULT 0, hidden INTEGER DEFAULT 0, position INTEGER, options TEXT,
       PRIMARY KEY (tbl, col));
     CREATE TABLE _meta (key TEXT PRIMARY KEY, value TEXT);
+    -- The first file the test attaches, a photo on a route, gets id 1: mark it as also showing site 1.
+    CREATE TABLE _marks (
+      id INTEGER PRIMARY KEY, file_id INTEGER NOT NULL, tbl TEXT NOT NULL, row_id INTEGER NOT NULL,
+      x REAL, y REAL, line TEXT);
+    INSERT INTO _marks (file_id, tbl, row_id, x, y, line) VALUES (1, 'sites', 1, 0.5, 0.5, '[[0.2,0.9],[0.3,0.1]]');
 
     INSERT INTO sites (name, name_en, slug, area, coords, location, approach, notes) VALUES
       ('${SITE}', 'Example Cliff', 'example-cliff', 'North', '31.5, 35.4', 'Above the car park', 'Follow the red marks up the gully, twenty minutes', 'Shade after noon'),
@@ -140,11 +145,16 @@ const text = (sel) => page.locator(sel).first().innerText();
 // "8 rows" -> "8", "3 of 8 rows" -> "3/8"
 const rowCount = async () => ((await text('#row-count')).match(/\d+/g) || []).join('/');
 const homeCounts = async () => (await page.locator('.lines .line .lead').allInnerTexts()).join(',');
-const sql = async (q) => {
-  await page.goto(URL0 + '#/sql'); await page.waitForSelector('#sql-text');
-  await page.fill('#sql-text', q); await page.click('#sql-run');
-  await page.waitForSelector('.sql-out > *');
-  return page.locator('.sql-out').innerText();
+// Facts about the database as it is now: the answer row of one query, read from a fresh export.
+const exported = async (q) => {
+  await page.goto(URL0 + '#/settings'); await page.waitForSelector('#prepare-db');
+  await page.click('#prepare-db'); await page.waitForSelector('#save-backup');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#save-backup')]);
+  const file = path.join(OUT, 'export.sqlite'); await dl.saveAs(file);
+  const db = new DatabaseSync(file, { readOnly: true });
+  const row = Object.values(db.prepare(q).get()).join(' ');
+  db.close();
+  return row;
 };
 const settle = () => page.waitForTimeout(250);
 
@@ -231,9 +241,8 @@ try {
   check('photo opens in the viewer', await page.locator('.viewer img').evaluate((i) => i.complete && i.naturalWidth === 10));
   await page.click('#viewer-close');
 
-  // 6b. the photo is marked as also showing a site
-  await sql("INSERT INTO _marks (file_id, tbl, row_id, x, y, line) SELECT id, 'sites', 1, 0.5, 0.5, '[[0.2,0.9],[0.3,0.1]]' FROM _files WHERE mime LIKE 'image/%'");
-  await page.goto(URL0 + '#/t/sites/1'); await page.waitForSelector('.file-tile');
+  // 6b. the seed marks the first file attached, the photo, as also showing a site
+  await page.goto(URL0 + '#/t/sites/1'); await page.waitForFunction(() => document.querySelectorAll('.file-tile').length === 1);
   await page.locator('.file-tile').click(); await page.waitForSelector('.viewer .mark circle');
   const drawn = await page.locator('.viewer .mark polyline').isVisible() && await page.locator('#viewer-delete').count() === 0;
   await shot('08b-marked');
@@ -268,13 +277,7 @@ try {
   const listing = execFileSync('unzip', ['-l', zipPath]).toString();
   check('backup zip holds the database and both files', /craglog\.sqlite/.test(listing) && (listing.match(/files\//g) || []).length === 2, dl.suggestedFilename());
   check('backup zip passes an integrity test', /No errors detected/.test(execFileSync('unzip', ['-t', zipPath]).toString()));
-  await page.click('#prepare-db'); await page.waitForSelector('#save-backup');
-  const [dl2] = await Promise.all([page.waitForEvent('download'), page.click('#save-backup')]);
-  const dbPath = path.join(OUT, 'export.sqlite'); await dl2.saveAs(dbPath);
-  const exported = new DatabaseSync(dbPath, { readOnly: true });
-  const one = (q) => Object.values(exported.prepare(q).get())[0];
-  const facts = [one('PRAGMA integrity_check'), one('SELECT count(*) FROM routes'), one('SELECT count(*) FROM _files'), one("SELECT grade FROM routes WHERE name = 'Crimp Parade'")].join(' ');
-  exported.close();
+  const facts = await exported("SELECT (SELECT * FROM pragma_integrity_check), (SELECT count(*) FROM routes), (SELECT count(*) FROM _files), (SELECT grade FROM routes WHERE name = 'Crimp Parade')");
   check('exported .sqlite opens outside the app with the edits', facts === 'ok 9 2 6b+', facts);
 
   await page.click('#erase'); await page.click('#confirm-ok'); await page.waitForSelector('.welcome');
@@ -295,20 +298,16 @@ try {
   await page.goto(URL0 + '#/settings'); await page.waitForSelector('#import-input', { state: 'attached' });
   await page.setInputFiles('#import-input', pdfPath); await page.click('#confirm-ok'); await page.waitForTimeout(500);
   const refused = await text('.settings .status:not(:empty)');
-  check('a file that is not a database is refused and data kept', /SQLite/.test(refused) && /\n9$/.test(await sql('SELECT count(*) FROM routes')), refused);
+  check('a file that is not a database is refused and data kept', /SQLite/.test(refused) && await exported('SELECT count(*) FROM routes') === '9', refused);
 
   // 10. delete a row with files
   await page.goto(newRouteUrl); await page.waitForSelector('#delete-row');
   await page.click('#delete-row'); await page.click('#confirm-ok'); await page.waitForSelector('#row-count');
-  const left = await sql("SELECT (SELECT count(*) FROM routes WHERE name='Test route') || '|' || (SELECT count(*) FROM _files WHERE tbl='routes') || '|' || (SELECT count(*) FROM _marks)");
+  const left = await exported("SELECT (SELECT count(*) FROM routes WHERE name='Test route'), (SELECT count(*) FROM _files WHERE tbl='routes'), (SELECT count(*) FROM _marks)");
   const onDisk = await page.evaluate(async () => { const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('craglog')).getDirectoryHandle('files'); let n = 0; for await (const _ of d.keys()) n++; return n; });
-  check('deleting a row removes its files and their marks from the device', /0\|0\|0$/.test(left) && onDisk === 0, left.split('\n').pop() + ' files on device: ' + onDisk);
+  check('deleting a row removes its files and their marks from the device', left === '0 0 0' && onDisk === 0, left + ', files on device: ' + onDisk);
 
-  // 11. SQL page
-  await sql('SELECT grade, count(*) AS n FROM routes GROUP BY 1 ORDER BY 2 DESC');
-  await shot('10-sql');
-
-  // 12. second tab is refused
+  // 11. second tab is refused
   const page2 = await ctx.newPage();
   await page2.goto(URL0); await page2.waitForSelector('.welcome');
   check('a second tab is told the logbook is already open', /כבר פתוח/.test(await page2.locator('.welcome').innerText()), (await page2.locator('.welcome').innerText()).slice(0, 40));

@@ -164,7 +164,6 @@ input, select, textarea {
   font: inherit;
 }
 textarea { display: block; line-height: 1.45; resize: vertical; }
-textarea.code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.95rem; }
 input[type='checkbox'] { width: 1.25rem; min-height: 1.25rem; padding: 0; vertical-align: middle; accent-color: var(--rope); }
 .stack { display: grid; gap: 0.6rem; }
 .row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 1rem; }
@@ -268,7 +267,7 @@ input[type='checkbox'] { width: 1.25rem; min-height: 1.25rem; padding: 0; vertic
 .file-doc.missing { color: var(--muted); }
 .file-name { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 
-/* Forms, settings, SQL */
+/* Forms, settings */
 .form { padding-top: 0.5rem; }
 .form-field { display: grid; gap: 0.3rem; padding: 0.5rem 1rem; }
 .form-field label { color: var(--muted); font-size: 0.875rem; }
@@ -279,12 +278,6 @@ input[type='checkbox'] { width: 1.25rem; min-height: 1.25rem; padding: 0; vertic
 .settings .status { padding: 0; }
 .welcome { display: grid; gap: 1rem; padding: 2rem 1rem; }
 .welcome h2 { font-size: 1.5rem; }
-#sql-text { margin: 0.75rem 1rem 0; width: calc(100% - 2rem); }
-.sql-out > p { padding: 0 1rem 0.5rem; }
-.table-wrap { overflow-x: auto; background: var(--surface); border-block: 1px solid var(--rule); }
-table { border-collapse: collapse; font-size: 0.875rem; }
-th, td { padding: 0.4rem 0.75rem; border-bottom: 1px solid var(--rule); text-align: start; vertical-align: top; max-width: 18rem; overflow-wrap: anywhere; }
-th { color: var(--muted); font-weight: 600; white-space: nowrap; }
 
 /* Overlays */
 .sheet { position: fixed; inset: 0; z-index: 20; display: flex; align-items: flex-end; justify-content: center; background: rgb(0 0 0 / 0.45); }

@@ -58,7 +58,7 @@ SQLite file kept on the device. It is hosted as static files on GitHub Pages
 - **Service worker.** Stale-while-revalidate. While developing, a change shows
   up on the second reload; or unregister the worker in dev tools.
 - **Routes.** `#/`, `#/t/<table>`, `#/t/<table>/<id>`, `.../edit`,
-  `#/t/<table>/new?<col>=<value>`, `#/sql`, `#/settings`.
+  `#/t/<table>/new?<col>=<value>`, `#/settings`.
 
 ## Run and test
 

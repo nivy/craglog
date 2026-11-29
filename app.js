@@ -11,7 +11,7 @@ const PAGE = 100;
 
 // ---------------------------------------------------------------- helpers
 
-const S = { schema: null, meta: {}, sqlite: '', sqlText: '' };
+const S = { schema: null, meta: {}, sqlite: '' };
 let blobUrls = [];
 let renderSeq = 0;
 
@@ -47,7 +47,6 @@ const ICONS = {
   back: '<path d="M15 5l-7 7 7 7"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   tables: '<path d="M4 6h16M4 12h16M4 18h16"/>',
-  sql: '<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13 6l-2 12"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
   file: '<path d="M7 3h7l5 5v13H7zM14 3v5h5"/>',
 };
@@ -880,46 +879,6 @@ async function viewEdit(T, id, params) {
   return { title: isNew ? t('addRow') : t('edit'), back: backTo, node: form };
 }
 
-async function viewSql() {
-  const out = h('div.sql-out');
-  const area = h('textarea.code', {
-    rows: 5, spellcheck: false, autocapitalize: 'off', autocomplete: 'off', dir: 'ltr',
-    placeholder: t('sqlPlaceholder'), value: S.sqlText, id: 'sql-text',
-  });
-  async function run(sql) {
-    S.sqlText = area.value;
-    out.replaceChildren();
-    try {
-      const r = await exec(sql);
-      if (r.columns.length) {
-        out.append(h('p.muted', {}, t('rows', { n: r.rows.length })),
-          h('div.table-wrap', {}, h('table', {},
-            h('thead', {}, h('tr', {}, r.columns.map((c) => h('th', {}, bdi(c))))),
-            h('tbody', {}, r.rows.slice(0, 500).map((row) => h('tr', {},
-              row.map((v) => h('td', { dir: 'auto' }, v === null ? h('span.muted', {}, 'NULL') : v instanceof Uint8Array ? `blob ${v.length}` : String(v)))))))));
-      } else {
-        out.append(h('p.status', {}, t('rowsChanged', { n: r.changes })));
-      }
-      if (!/^\s*(select|pragma|explain|with)\b/i.test(sql)) { await markDirty(); await loadSchema(); }
-    } catch (e) {
-      out.append(h('p.status.error', { role: 'alert', dir: 'ltr' }, e.message));
-    }
-  }
-  const node = h('div', {},
-    area,
-    h('div.row-actions', {},
-      h('button.btn.primary', { type: 'button', id: 'sql-run', onclick: () => run(area.value) }, t('run')),
-      h('button.btn', {
-        type: 'button',
-        onclick: () => {
-          area.value = "SELECT name, sql FROM sqlite_schema WHERE type = 'table' ORDER BY name";
-          run(area.value);
-        },
-      }, t('showSchema'))),
-    out);
-  return { title: t('sql'), node };
-}
-
 // ---------------------------------------------------------------- backup, restore
 
 function stamp() {
@@ -1046,7 +1005,6 @@ async function route() {
   const [path, query = ''] = raw.split('?');
   const params = new URLSearchParams(query);
   const seg = path.split('/').filter(Boolean).map(decodeURIComponent);
-  if (seg[0] === 'sql') return viewSql();
   if (seg[0] === 'settings') return viewSettings();
   if (seg[0] === 't' && seg[1]) {
     const T = table(seg[1]);
@@ -1077,7 +1035,7 @@ async function render() {
   document.getElementById('actions').replaceChildren(...(view.actions || []));
   document.getElementById('view').replaceChildren(view.node);
   const top = location.hash.replace(/^#\/?/, '').split(/[/?]/)[0] || 't';
-  for (const a of document.querySelectorAll('nav a')) a.classList.toggle('on', a.dataset.tab === (top === 'sql' || top === 'settings' ? top : 't'));
+  for (const a of document.querySelectorAll('nav a')) a.classList.toggle('on', a.dataset.tab === (top === 'settings' ? top : 't'));
   window.scrollTo(0, 0);
   for (const u of oldUrls) URL.revokeObjectURL(u);
 }

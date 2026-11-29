@@ -2,7 +2,7 @@
 
 A small offline table browser and editor that runs in the browser on top of a
 SQLite file kept on the device. It borrows its shape from Datasette (table
-pages, facets, row pages, a SQL box) and adds editing, attachments and backups.
+pages, facets, row pages) and adds editing, attachments and backups.
 
 The app is static files only. There is no server and no account. The code in
 this repository contains no data: the database and attachments live in the
@@ -105,8 +105,8 @@ written into the database from outside the app.
 
 The interface is in Hebrew, right to left.
 
-New tables and columns can be created from the SQL page; the interface picks
-them up at once.
+New tables and columns are made in the database file itself, with any SQLite
+tool, outside the app; the interface picks them up when the file is imported.
 
 ## Limits
 
