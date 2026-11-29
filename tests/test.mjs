@@ -13,27 +13,11 @@ const APP = path.resolve(import.meta.dirname, '..');
 const OUT = path.resolve(process.argv[2] || path.join(import.meta.dirname, 'out'));
 const PREFIX = '/craglog/'; // GitHub Pages serves the app under a sub-path
 const APP_PORT = 8765;
-const MOCK_PORT = 8766;
 fs.mkdirSync(OUT, { recursive: true });
 
 // ---------------------------------------------------------------- synthetic logbook
 
 const SITE = 'צוק הדוגמה';
-const AIRTABLE = {
-  baseId: 'appSynthetic',
-  apiBase: `http://localhost:${MOCK_PORT}/v0`,
-  tables: [
-    { table: 'sites', tableId: 'tblSites',
-      fields: { name: 'fldSiteName', location: 'fldSiteLocation' },
-      attachments: ['fldSiteFiles'] },
-    { table: 'routes', tableId: 'tblRoutes',
-      fields: { name: 'fldRouteName', grade: 'fldRouteGrade', status: 'fldRouteStatus' },
-      links: { site_id: { field: 'fldRouteSite', table: 'sites' } },
-      attachments: ['fldRouteFiles'] },
-    { table: 'gear', tableId: 'tblGear', fields: { name: 'fldGearName' }, attachments: ['fldGearFiles'] },
-  ],
-};
-
 // 3 sites, 8 routes (4 at SITE, 3 with status Redpoint), 2 gear rows, 1 closure.
 // closures sorts before routes by name but is positioned after it.
 function buildSeed(file) {
@@ -43,16 +27,16 @@ function buildSeed(file) {
     CREATE TABLE sites (
       id INTEGER PRIMARY KEY, name TEXT NOT NULL, name_en TEXT, slug TEXT UNIQUE, area TEXT, coords TEXT,
       location TEXT, approach TEXT, notes TEXT,
-      created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')), airtable_id TEXT UNIQUE);
+      created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')));
     CREATE TABLE routes (
       id INTEGER PRIMARY KEY, name TEXT NOT NULL,
       site_id INTEGER REFERENCES sites(id) ON DELETE SET NULL,
       sector TEXT, number INTEGER, grade TEXT, date TEXT, status TEXT, notes TEXT, tags TEXT,
-      created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')), airtable_id TEXT UNIQUE);
+      created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')));
     CREATE INDEX routes_site ON routes(site_id);
     CREATE TABLE gear (
       id INTEGER PRIMARY KEY, name TEXT NOT NULL, quantity INTEGER, manufactured TEXT, status TEXT, notes TEXT,
-      created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')), airtable_id TEXT UNIQUE);
+      created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')));
     CREATE TABLE closures (
       id INTEGER PRIMARY KEY, name TEXT NOT NULL, site_id INTEGER REFERENCES sites(id) ON DELETE SET NULL);
     CREATE TABLE _ui (
@@ -61,20 +45,20 @@ function buildSeed(file) {
       PRIMARY KEY (tbl, col));
     CREATE TABLE _meta (key TEXT PRIMARY KEY, value TEXT);
 
-    INSERT INTO sites (name, name_en, slug, area, coords, location, approach, notes, airtable_id) VALUES
-      ('${SITE}', 'Example Cliff', 'example-cliff', 'North', '31.5, 35.4', 'Above the car park', 'Follow the red marks up the gully, twenty minutes', 'Shade after noon', 'recSite1'),
-      ('Sample Wall', NULL, 'sample-wall', 'South', NULL, NULL, NULL, NULL, 'recSite2'),
-      ('Test Boulders', NULL, 'test-boulders', 'South', NULL, 'Behind the village', NULL, NULL, 'recSite3');
-    INSERT INTO routes (name, site_id, sector, number, grade, date, status, notes, airtable_id) VALUES
-      ('סדק ראשון', 1, 'הקיר הצפוני', 1, '5c', '2026-01-10', 'on-sight', NULL, 'recRoute1'),
-      ('Morning Slab', 1, 'הקיר הצפוני', 2, '6a', '2026-01-10', 'Flash', NULL, 'recRoute2'),
-      ('Long Reach', 1, 'Slab', 1, '6b+', '2026-02-14', 'Redpoint', 'Rest on the knee bar before the crux', 'recRoute3'),
-      ('הגג', 1, 'Slab', 2, '7a', NULL, 'project', NULL, 'recRoute4'),
+    INSERT INTO sites (name, name_en, slug, area, coords, location, approach, notes) VALUES
+      ('${SITE}', 'Example Cliff', 'example-cliff', 'North', '31.5, 35.4', 'Above the car park', 'Follow the red marks up the gully, twenty minutes', 'Shade after noon'),
+      ('Sample Wall', NULL, 'sample-wall', 'South', NULL, NULL, NULL, NULL),
+      ('Test Boulders', NULL, 'test-boulders', 'South', NULL, 'Behind the village', NULL, NULL);
+    INSERT INTO routes (name, site_id, sector, number, grade, date, status, notes) VALUES
+      ('סדק ראשון', 1, 'הקיר הצפוני', 1, '5c', '2026-01-10', 'on-sight', NULL),
+      ('Morning Slab', 1, 'הקיר הצפוני', 2, '6a', '2026-01-10', 'Flash', NULL),
+      ('Long Reach', 1, 'Slab', 1, '6b+', '2026-02-14', 'Redpoint', 'Rest on the knee bar before the crux'),
+      ('הגג', 1, 'Slab', 2, '7a', NULL, 'project', NULL),
       ('Crimp Parade', 2, 'Roof', 1, '6c', '2026-03-01', 'Redpoint', 'Video https://example.com/v/1
-Topo https://example.org/topo', 'recRoute5'),
-      ('Pocket Line', 2, 'Roof', 2, '6a+', '2026-03-01', 'Redpoint', NULL, 'recRoute6'),
-      ('Warm-up', 2, NULL, NULL, '5c', '2026-03-02', 'on-sight', NULL, 'recRoute7'),
-      ('Sit Start', 3, NULL, NULL, '6b', NULL, 'Todo', NULL, 'recRoute8');
+Topo https://example.org/topo'),
+      ('Pocket Line', 2, 'Roof', 2, '6a+', '2026-03-01', 'Redpoint', NULL),
+      ('Warm-up', 2, NULL, NULL, '5c', '2026-03-02', 'on-sight', NULL),
+      ('Sit Start', 3, NULL, NULL, '6b', NULL, 'Todo', NULL);
     INSERT INTO gear (name, quantity, manufactured, status, notes) VALUES
       ('Rope 70 m', 1, '2024-05-01', 'OK', NULL),
       ('Quickdraws', 12, '2022-09-15', 'OK', 'Two are worn');
@@ -94,7 +78,6 @@ Topo https://example.org/topo', 'recRoute5'),
       ('sites', 'notes', 'הערות', 'textarea', 0, 0, 7, NULL),
       ('sites', 'slug', NULL, NULL, 0, 0, 8, NULL),
       ('sites', 'created_at', 'נוצר', NULL, 0, 1, 90, NULL),
-      ('sites', 'airtable_id', NULL, NULL, 0, 1, 91, NULL),
       ('routes', '', 'מסלולים', NULL, 0, 0, 2, '{"lead":"grade","list":["status","site_id","sector","date"],"sort":"date DESC"}'),
       ('routes', 'name', 'שם', NULL, 0, 0, 1, NULL),
       ('routes', 'site_id', 'אתר', NULL, 1, 0, 2, NULL),
@@ -106,17 +89,14 @@ Topo https://example.org/topo', 'recRoute5'),
       ('routes', 'notes', 'Notes', 'textarea', 0, 0, 8, NULL),
       ('routes', 'tags', 'תגיות', 'tags', 1, 0, 9, NULL),
       ('routes', 'created_at', 'נוצר', NULL, 0, 1, 90, NULL),
-      ('routes', 'airtable_id', NULL, NULL, 0, 1, 91, NULL),
       ('closures', '', 'סגירות', NULL, 0, 0, 4, NULL),
       ('gear', '', 'ציוד', NULL, 0, 0, 3,'{"lead":"quantity","list":["manufactured","notes"],"sort":"name"}'),
       ('gear', 'quantity', 'כמות', NULL, 0, 0, 2, NULL),
       ('gear', 'manufactured', 'תאריך יצור', 'date', 0, 0, 3, NULL),
       ('gear', 'status', 'Status', 'select', 1, 0, 4, NULL),
-      ('gear', 'created_at', 'נוצר', NULL, 0, 1, 90, NULL),
-      ('gear', 'airtable_id', NULL, NULL, 0, 1, 91, NULL);
+      ('gear', 'created_at', 'נוצר', NULL, 0, 1, 90, NULL);
 
-    INSERT INTO _meta VALUES ('title', 'יומן בדיקה'), ('schema_version', '1'), ('lang', 'he');`);
-  db.prepare("INSERT INTO _meta VALUES ('airtable', ?)").run(JSON.stringify(AIRTABLE));
+    INSERT INTO _meta VALUES ('title', 'יומן בדיקה'), ('schema_version', '1');`);
   db.close();
 }
 
@@ -134,39 +114,7 @@ const app = http.createServer((req, res) => {
   fs.createReadStream(f).pipe(res);
 }).listen(APP_PORT);
 
-// A stand-in for the Airtable API: two pages of records, attachments served from here too.
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mNkYPhfz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC', 'base64');
-const hits = [];
-const mock = http.createServer((req, res) => {
-  const u = new URL(req.url, 'http://x');
-  res.setHeader('access-control-allow-origin', '*');
-  res.setHeader('access-control-allow-headers', 'authorization');
-  if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
-  hits.push(u.pathname + u.search);
-  if (u.pathname.startsWith('/file/')) { res.writeHead(200, { 'content-type': 'image/png' }); res.end(PNG); return; }
-  if (u.pathname === '/gone') { res.writeHead(404); res.end(); return; }
-  if (req.headers.authorization !== 'Bearer good-token') { res.writeHead(401); res.end('{}'); return; }
-  const tableId = u.pathname.split('/')[3];
-  const att = (id, name) => ({ id, url: `http://localhost:${MOCK_PORT}/file/${id}`, filename: name, type: 'image/png', size: PNG.length });
-  let body = { records: [] };
-  if (tableId === 'tblSites') {
-    if (!u.searchParams.get('offset')) {
-      body = { offset: 'page2', records: [
-        { id: 'recSite1', fields: { fldSiteName: SITE + ' CHANGED', fldSiteFiles: [att('attA', 'topo-a.png'), att('attB', 'topo-b.png')] } },
-      ] };
-    } else {
-      body = { records: [
-        { id: 'recSiteNew', fields: { fldSiteName: 'New crag', fldSiteLocation: 'somewhere', fldSiteFiles: [{ ...att('attC', 'broken.png'), url: `http://localhost:${MOCK_PORT}/gone` }] } },
-      ] };
-    }
-  } else if (tableId === 'tblRoutes') {
-    body = { records: [
-      { id: 'recRouteNew', fields: { fldRouteName: 'Mock route', fldRouteGrade: '7a', fldRouteStatus: 'Redpoint', fldRouteSite: ['recSiteNew'], fldRouteFiles: [att('attD', 'send.png')] } },
-    ] };
-  }
-  res.writeHead(200, { 'content-type': 'application/json' });
-  res.end(JSON.stringify(body));
-}).listen(MOCK_PORT);
 
 // ---------------------------------------------------------------- checks
 
@@ -180,7 +128,7 @@ const SEED = path.join(OUT, 'seed.sqlite');
 buildSeed(SEED);
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
-const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'he-IL', acceptDownloads: true });
+const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'en-US', acceptDownloads: true });
 const page = await ctx.newPage();
 const errors = [];
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -189,7 +137,7 @@ const URL0 = `http://localhost:${APP_PORT}${PREFIX}`;
 const ready = () => page.waitForFunction(() => document.documentElement.dataset.ready === '1');
 const shot = (n) => page.screenshot({ path: path.join(OUT, n + '.png') });
 const text = (sel) => page.locator(sel).first().innerText();
-// "8 rows" -> "8", "3 of 8 rows" -> "3/8", in either language
+// "8 rows" -> "8", "3 of 8 rows" -> "3/8"
 const rowCount = async () => ((await text('#row-count')).match(/\d+/g) || []).join('/');
 const homeCounts = async () => (await page.locator('.lines .line .lead').allInnerTexts()).join(',');
 const sql = async (q) => {
@@ -210,7 +158,7 @@ try {
   await page.setInputFiles('#import-input', SEED);
   await page.waitForSelector('.lines .line');
   check('home lists four tables with counts', await homeCounts() === '3,8,2,1', await homeCounts());
-  check('interface switched to Hebrew, right to left', await page.evaluate(() => document.documentElement.dir) === 'rtl');
+  check('interface is Hebrew and right to left in an English browser', await page.evaluate(() => document.documentElement.dir) === 'rtl' && /טבלאות/.test(await text('nav')));
   await shot('02-home');
 
   // 3. routes table: facets, search
@@ -338,43 +286,21 @@ try {
   const refused = await text('.settings .status:not(:empty)');
   check('a file that is not a database is refused and data kept', /SQLite/.test(refused) && /\n9$/.test(await sql('SELECT count(*) FROM routes')), refused);
 
-  // 10. Airtable fetch against the stand-in API
-  await page.goto(URL0 + '#/settings'); await page.waitForSelector('#at-token');
-  await page.fill('#at-token', 'bad'); await page.click('#at-start');
-  await page.waitForFunction(() => /401/.test(document.querySelector('#at-status').textContent));
-  check('Airtable: a wrong token is reported', true);
-  await page.fill('#at-token', 'good-token'); await page.click('#at-start');
-  await page.waitForFunction(() => /\d/.test(document.querySelector('#at-status').textContent) && !document.querySelector('#at-start').disabled, null, { timeout: 20000 });
-  const atStatus = await text('#at-status');
-  check('Airtable: 3 files added, 2 rows added, 1 failed download', /^\D*3\D+2\D+1\D*$/.test(atStatus), atStatus);
-  check('Airtable: paging was followed', hits.some((x) => /offset=page2/.test(x)));
-  const after = await sql("SELECT (SELECT name FROM sites WHERE airtable_id='recSite1') || '|' || (SELECT count(*) FROM _files WHERE airtable_id IN ('attA','attB','attD')) || '|' || (SELECT s.name FROM routes r JOIN sites s ON s.id = r.site_id WHERE r.name='Mock route')");
-  check('Airtable: local text kept, files linked, new route linked to new site', after.endsWith(`\n${SITE}|3|New crag`), after.split('\n').pop());
-  await page.goto(URL0 + '#/settings'); await page.waitForSelector('#at-token');
-  await page.fill('#at-token', 'good-token'); await page.click('#at-start');
-  await page.waitForFunction(() => /\d/.test(document.querySelector('#at-status').textContent) && !document.querySelector('#at-start').disabled, null, { timeout: 20000 });
-  check('Airtable: running again adds nothing twice', /^\D*0\D+0\D+1\D*$/.test(await text('#at-status')), await text('#at-status'));
-
-  // 11. delete a row with files
+  // 10. delete a row with files
   await page.goto(newRouteUrl); await page.waitForSelector('#delete-row');
   await page.click('#delete-row'); await page.click('#confirm-ok'); await page.waitForSelector('#row-count');
   const left = await sql("SELECT (SELECT count(*) FROM routes WHERE name='Test route') || '|' || (SELECT count(*) FROM _files WHERE tbl='routes')");
   const onDisk = await page.evaluate(async () => { const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('craglog')).getDirectoryHandle('files'); let n = 0; for await (const _ of d.keys()) n++; return n; });
-  check('deleting a row removes its files from the device', /0\|1$/.test(left) && onDisk === 3, left.split('\n').pop() + ' files on device: ' + onDisk);
+  check('deleting a row removes its files from the device', /0\|0$/.test(left) && onDisk === 0, left.split('\n').pop() + ' files on device: ' + onDisk);
 
-  // 12. SQL page and English
+  // 11. SQL page
   await sql('SELECT grade, count(*) AS n FROM routes GROUP BY 1 ORDER BY 2 DESC');
   await shot('10-sql');
-  await page.goto(URL0 + '#/settings'); await page.waitForSelector('#lang');
-  await page.selectOption('#lang', 'en'); await settle();
-  await page.goto(URL0 + '#/t/routes'); await page.waitForSelector('.lines .line');
-  check('English interface is left to right', await page.evaluate(() => document.documentElement.dir) === 'ltr' && /rows/.test(await text('#row-count')));
-  await shot('11-routes-en');
 
-  // 13. second tab is refused
+  // 12. second tab is refused
   const page2 = await ctx.newPage();
   await page2.goto(URL0); await page2.waitForSelector('.welcome');
-  check('a second tab is told the logbook is already open', /כבר פתוח|already open/.test(await page2.locator('.welcome').innerText()), (await page2.locator('.welcome').innerText()).slice(0, 40));
+  check('a second tab is told the logbook is already open', /כבר פתוח/.test(await page2.locator('.welcome').innerText()), (await page2.locator('.welcome').innerText()).slice(0, 40));
   await page2.close();
 
   // dark mode screenshot
@@ -384,8 +310,8 @@ try {
   check('test run completed', false, e.message.split('\n')[0]);
   await shot('99-failure').catch(() => {});
 }
-check('no errors in the browser console', errors.filter((e) => !/401|404|Failed to load resource/.test(e)).length === 0, errors.slice(0, 3).join(' || '));
-await browser.close(); app.close(); mock.close();
+check('no errors in the browser console', errors.filter((e) => !/Failed to load resource/.test(e)).length === 0, errors.slice(0, 3).join(' || '));
+await browser.close(); app.close();
 const failed = results.filter((r) => !r.ok).length;
 console.log(`\n${results.length - failed} of ${results.length} checks passed`);
 process.exit(failed ? 1 : 0);
