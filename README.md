@@ -68,7 +68,7 @@ table with `col = ''`:
 | Column | Meaning |
 | --- | --- |
 | `label` | Name shown instead of the table or column name |
-| `widget` | `text`, `textarea`, `date`, `number`, `select` or `geo` |
+| `widget` | `text`, `textarea`, `date`, `number`, `select`, `tags` or `geo` |
 | `facet` | `1` shows the column as filter chips above the list |
 | `hidden` | `1` moves the column under "More details" and out of the form |
 | `position` | Order of tables and of columns |
@@ -82,6 +82,10 @@ under the name), `sort` (for example `date DESC`), `labelCol`, `filesFirst`
 Column options: `choices` (fixed list for a `select`), `scope` (limit a
 `select`'s suggestions to rows sharing another column's value), `facetSort`
 (`value` to order chips by value instead of by count).
+
+A `tags` column holds several labels as text, `first, second`. The form
+offers the labels already in use as switches and takes new ones separated by
+commas; as a facet, each label is its own filter chip.
 
 A `geo` column holds coordinates as text, `latitude, longitude` (the form
 Google Maps copies), and the row page adds links that open the point in Waze
