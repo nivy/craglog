@@ -19,7 +19,8 @@ fs.mkdirSync(OUT, { recursive: true });
 
 const SITE = 'צוק הדוגמה';
 // 3 sites, 8 routes (4 at SITE, 3 with status Redpoint), 2 gear rows, 1 closure.
-// closures sorts before routes by name but is positioned after it.
+// closures sorts before routes by name but is positioned after it. A closure is titled by the site it
+// points at, and carries an area that may or may not be that site's area.
 function buildSeed(file) {
   fs.rmSync(file, { force: true });
   const db = new DatabaseSync(file);
@@ -38,7 +39,8 @@ function buildSeed(file) {
       id INTEGER PRIMARY KEY, name TEXT NOT NULL, quantity INTEGER, manufactured TEXT, status TEXT, notes TEXT,
       created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')));
     CREATE TABLE closures (
-      id INTEGER PRIMARY KEY, name TEXT NOT NULL, site_id INTEGER REFERENCES sites(id) ON DELETE SET NULL);
+      id INTEGER PRIMARY KEY, name TEXT NOT NULL, site_id INTEGER REFERENCES sites(id) ON DELETE SET NULL,
+      start TEXT, area TEXT);
     CREATE TABLE _ui (
       tbl TEXT NOT NULL, col TEXT NOT NULL DEFAULT '', label TEXT, widget TEXT,
       facet INTEGER DEFAULT 0, hidden INTEGER DEFAULT 0, position INTEGER, options TEXT,
@@ -67,7 +69,9 @@ Topo https://example.org/topo'),
     INSERT INTO gear (name, quantity, manufactured, status, notes) VALUES
       ('Rope 70 m', 1, '2024-05-01', 'OK', NULL),
       ('Quickdraws', 12, '2022-09-15', 'OK', 'Two are worn');
-    INSERT INTO closures (name, site_id) VALUES ('Nesting season', 2);
+    INSERT INTO closures (name, site_id, start, area) VALUES
+      ('Nesting season', 2, '2026-02-01', 'South'), ('Rockfall', 2, '2026-03-01', 'North'),
+      ('Path repair', 3, '2026-04-01', 'South');
     UPDATE routes SET tags = ' crack ,shade ' WHERE name = 'Long Reach';
     UPDATE routes SET tags = 'shade' WHERE name = 'Crimp Parade';
     UPDATE routes SET tags = 'no shade' WHERE name = 'Pocket Line';
@@ -94,7 +98,8 @@ Topo https://example.org/topo'),
       ('routes', 'notes', 'Notes', 'textarea', 0, 0, 8, NULL),
       ('routes', 'tags', 'תגיות', 'tags', 1, 0, 9, NULL),
       ('routes', 'created_at', 'נוצר', NULL, 0, 1, 90, NULL),
-      ('closures', '', 'סגירות', NULL, 0, 0, 4, NULL),
+      ('closures', '', 'סגירות', NULL, 0, 0, 4, '{"labelCol":"site_id","lead":"area","list":["start","name","area"]}'),
+      ('closures', 'start', 'התחלה', 'date', 0, 0, 2, NULL),
       ('gear', '', 'ציוד', NULL, 0, 0, 3,'{"lead":"quantity","list":["manufactured","notes"],"sort":"name"}'),
       ('gear', 'quantity', 'כמות', NULL, 0, 0, 2, NULL),
       ('gear', 'manufactured', 'תאריך יצור', 'date', 0, 0, 3, NULL),
@@ -167,7 +172,7 @@ try {
   // 2. import the seed database
   await page.setInputFiles('#import-input', SEED);
   await page.waitForSelector('.lines .line');
-  check('home lists four tables with counts', await homeCounts() === '3,8,2,1', await homeCounts());
+  check('home lists four tables with counts', await homeCounts() === '3,8,2,3', await homeCounts());
   check('interface is Hebrew and right to left in an English browser', await page.evaluate(() => document.documentElement.dir) === 'rtl' && /טבלאות/.test(await text('nav')));
   await shot('02-home');
 
@@ -199,6 +204,28 @@ try {
   await page.fill('#f-notes', 'בדיקה\nsecond line');
   await page.click('#save'); await page.waitForSelector('.row-title');
   check('edit is saved and shown', (await text('.lead.big')) === '6b+' && /בדיקה\nsecond line/.test(await text('.fields')));
+
+  // 4b. a table titled by the row it points at
+  await page.goto(URL0 + '#/t/closures'); await page.waitForSelector('.lines .line');
+  const inList = (await page.locator('.line', { hasText: 'Nesting season' }).innerText()).replace(/\s+/g, ' ');
+  await page.goto(URL0 + '#/t/closures/1'); await page.waitForSelector('.row-title');
+  const onOwnPage = (await text('.row-title')) + ' | ' + await page.locator('.field a[href="#/t/sites/2"]').count();
+  const under = async (site, name) => {
+    await page.goto(URL0 + '#/t/sites/' + site);
+    await page.waitForFunction((n) => document.querySelector('.row-title')?.textContent === n, name);
+    const lines = page.locator('section.block', { has: page.locator('a[href^="#/t/closures/new"]') }).locator('.line');
+    await lines.first().waitFor(); // the closure's own page carries the same title as its site
+    return (await lines.allInnerTexts()).map((l) => l.replace(/\s+/g, ' ')).join(' ; ') + ' ; leads ' + await lines.locator('.lead').count();
+  };
+  const differing = await under(2, 'Sample Wall'); // one closure shares the site's area, one does not: nothing is left out
+  const shared = await under(3, 'Test Boulders');    // the only closure shares the site's area: it is not repeated, as lead or as fact
+  check('a line titled by a linked row shows that row\'s name; under that row it shows the next fact instead, once',
+    /^South Sample Wall .*2026.*Nesting season/.test(inList) && onOwnPage === 'Sample Wall | 1'
+    && (shared.match(/2026/g) || []).length === 1 && /Path repair/.test(shared) && !/Test Boulders|2026-04-01/.test(shared),
+    [inList, onOwnPage, shared].join(' / '));
+  check('under the row they point at, lines leave out a fact only when all of them share it with that row',
+    / ; leads 0$/.test(shared) && !/South/.test(shared) && / ; leads 2$/.test(differing) && /South.*South/.test(differing) && /North.*North/.test(differing),
+    [shared, differing].join(' / '));
 
   // 5. add a route from a site page
   await page.goto(URL0 + '#/t/sites'); await page.waitForSelector('.lines .line');
@@ -294,7 +321,7 @@ try {
   execFileSync('unzip', ['-q', zipPath, '-d', tmp]); fs.writeFileSync(path.join(tmp, 'files', 'orphan.bin'), 'x'); execFileSync('zip', ['-q', '-r', '-9', rezip, '.'], { cwd: tmp });
   await page.goto(URL0 + '#/settings'); await page.waitForSelector('#import-input', { state: 'attached' });
   await page.setInputFiles('#import-input', rezip); await page.click('#confirm-ok'); await page.waitForSelector('.lines .line');
-  check('a backup re-zipped with compression imports', await homeCounts() === '3,9,2,1', await homeCounts());
+  check('a backup re-zipped with compression imports', await homeCounts() === '3,9,2,3', await homeCounts());
   await page.goto(URL0 + '#/settings'); await page.waitForSelector('#import-input', { state: 'attached' });
   await page.setInputFiles('#import-input', pdfPath); await page.click('#confirm-ok'); await page.waitForTimeout(500);
   const refused = await text('.settings .status:not(:empty)');
