@@ -5,7 +5,7 @@
 import { STRINGS } from './strings.js';
 import { zipBlob, unzip } from './zip.js';
 
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.4.1';
 const NULLV = '__null__';
 const PAGE = 100;
 
