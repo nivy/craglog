@@ -95,6 +95,14 @@ Other `_` tables: `_files` (one row per attachment: table, row id, file name,
 stored path) and `_meta` (key/value: `title`, `last_backup`,
 `dirty`).
 
+`_marks` lets a picture stored on one row also show on other rows, for example
+a photo of a wall on each of its routes. One row per picture and row:
+`file_id`, `tbl`, `row_id`, and optionally where that row is in the picture:
+`x`, `y` (a ring) and `line` (a tinted path, JSON `[[x, y], …]`), all as
+fractions of the picture's width and height. The highlight is drawn over the
+picture and can be switched off; the file itself is not changed. Marks are
+written into the database from outside the app.
+
 The interface is in Hebrew, right to left.
 
 New tables and columns can be created from the SQL page; the interface picks
