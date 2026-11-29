@@ -290,6 +290,15 @@ function orderBy(T, sort) {
   return `${qi(col.name)} IS NULL, ${qi(col.name)}${collate}${m[2] || ''}, rowid DESC`;
 }
 
+// A row's title as people read it: a linked row's name, a date in words.
+function labelText(T, r, maps) {
+  const v = r[T.labelCol];
+  if (v === null || v === undefined || v === '') return '#' + r.__id;
+  const c = T.cols.find((x) => x.name === T.labelCol);
+  if (c.fk) return maps[c.fk.table]?.get(v) ?? '#' + v;
+  return c.kind === 'date' ? fmtDate(v) : v;
+}
+
 // One guidebook-style line: a fixed lead column (grade, quantity, count),
 // then the name with a quieter second line of facts.
 function line(T, r, maps) {
@@ -308,7 +317,7 @@ function line(T, r, maps) {
   return h('a.line', { href: `#/t/${encodeURIComponent(T.name)}/${r.__id}` },
     T.options.lead ? h('span.lead' + (lead === null || lead === '' ? '.blank' : ''), {}, lead === null || lead === '' ? '–' : bdi(lead)) : null,
     h('span.line-body', {},
-      h('span.line-name', {}, bdi(r[T.labelCol] ?? '#' + r.__id)),
+      h('span.line-name', {}, bdi(labelText(T, r, maps))),
       metaEls.length ? h('span.line-meta', {}, metaEls) : null));
 }
 
@@ -710,12 +719,13 @@ async function viewRow(T, id) {
     return h('div.field', {}, h('dt', {}, bdi(c.label)), h('dd', {}, body));
   }
 
-  const main = T.cols.filter((c) => !c.hidden && c.name !== T.labelCol && !(leadIsCol && c.name === T.options.lead));
+  // A title that names a linked row stays in the fields too, as the way to open that row.
+  const main = T.cols.filter((c) => !c.hidden && (c.name !== T.labelCol || c.fk) && !(leadIsCol && c.name === T.options.lead));
   const hidden = T.cols.filter((c) => c.hidden);
   const node = h('div', {},
     h('div.row-head', {},
       leadIsCol && r.__lead !== null && r.__lead !== '' ? h('span.lead.big', {}, bdi(r.__lead)) : null,
-      h('h2.row-title', {}, bdi(r[T.labelCol] ?? '#' + id))),
+      h('h2.row-title', {}, bdi(labelText(T, r, maps)))),
     h('dl.fields', {}, main.map(field)));
 
   const files = await filesSection(T, id);
@@ -725,7 +735,14 @@ async function viewRow(T, id) {
     const rmaps = await labelMaps(R);
     const kids = await rows(
       `SELECT rowid AS __id, ${leadExpr(R)} AS __lead, * FROM ${qi(R.name)} WHERE ${qi(rel.col)} = ? ORDER BY ${orderBy(R, R.options.sort)}`, [id]);
-    const list = { ...R, options: { ...R.options, list: (R.options.list || []).filter((n) => n !== rel.col) } };
+    // Under the row they point at, lines do not repeat it: not its name, and no same-named fact they all share with it.
+    const repeats = (n) => n === rel.col || (T.cols.some((c) => c.name === n) && kids.every((k) => k[n] === r[n]));
+    const rest = (R.options.list || []).filter((n) => !repeats(n));
+    const named = R.labelCol === rel.col && rest.length > 0; // titled by this very row: the next fact is the title
+    const list = {
+      ...R, labelCol: named ? rest[0] : R.labelCol,
+      options: { ...R.options, lead: repeats(R.options.lead) ? null : R.options.lead, list: named ? rest.slice(1) : rest },
+    };
     node.append(h('section.block', {},
       h('h2', {}, bdi(R.label), h('span.count', {}, kids.length),
         h('a.btn.icon-btn.small', {

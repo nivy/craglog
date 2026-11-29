@@ -76,8 +76,13 @@ table with `col = ''`:
 
 Table options: `lead` (column shown in the fixed first slot of each line, or
 `count:<table>.<column>` to count rows that point here), `list` (columns shown
-under the name), `sort` (for example `date DESC`), `labelCol`, `filesFirst`
-(`true` shows a row's files above the rows that point at it).
+under the name), `sort` (for example `date DESC`), `labelCol` (the column that
+titles a row; one that points at another table gives that row's name),
+`filesFirst` (`true` shows a row's files above the rows that point at it).
+
+On a row's page, the lines that point at it do not repeat it: a line titled by
+that row takes its first `list` column as its title, and a column both tables
+have is left out when every line carries the row's own value.
 
 Column options: `choices` (fixed list for a `select`), `scope` (limit a
 `select`'s suggestions to rows sharing another column's value), `facetSort`

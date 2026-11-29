@@ -19,7 +19,8 @@ fs.mkdirSync(OUT, { recursive: true });
 
 const SITE = 'צוק הדוגמה';
 // 3 sites, 8 routes (4 at SITE, 3 with status Redpoint), 2 gear rows, 1 closure.
-// closures sorts before routes by name but is positioned after it.
+// closures sorts before routes by name but is positioned after it. A closure is titled by the site it
+// points at, and repeats that site's area.
 function buildSeed(file) {
   fs.rmSync(file, { force: true });
   const db = new DatabaseSync(file);
@@ -38,7 +39,8 @@ function buildSeed(file) {
       id INTEGER PRIMARY KEY, name TEXT NOT NULL, quantity INTEGER, manufactured TEXT, status TEXT, notes TEXT,
       created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')));
     CREATE TABLE closures (
-      id INTEGER PRIMARY KEY, name TEXT NOT NULL, site_id INTEGER REFERENCES sites(id) ON DELETE SET NULL);
+      id INTEGER PRIMARY KEY, name TEXT NOT NULL, site_id INTEGER REFERENCES sites(id) ON DELETE SET NULL,
+      start TEXT, area TEXT);
     CREATE TABLE _ui (
       tbl TEXT NOT NULL, col TEXT NOT NULL DEFAULT '', label TEXT, widget TEXT,
       facet INTEGER DEFAULT 0, hidden INTEGER DEFAULT 0, position INTEGER, options TEXT,
@@ -67,7 +69,7 @@ Topo https://example.org/topo'),
     INSERT INTO gear (name, quantity, manufactured, status, notes) VALUES
       ('Rope 70 m', 1, '2024-05-01', 'OK', NULL),
       ('Quickdraws', 12, '2022-09-15', 'OK', 'Two are worn');
-    INSERT INTO closures (name, site_id) VALUES ('Nesting season', 2);
+    INSERT INTO closures (name, site_id, start, area) VALUES ('Nesting season', 2, '2026-02-01', 'South');
     UPDATE routes SET tags = ' crack ,shade ' WHERE name = 'Long Reach';
     UPDATE routes SET tags = 'shade' WHERE name = 'Crimp Parade';
     UPDATE routes SET tags = 'no shade' WHERE name = 'Pocket Line';
@@ -94,7 +96,8 @@ Topo https://example.org/topo'),
       ('routes', 'notes', 'Notes', 'textarea', 0, 0, 8, NULL),
       ('routes', 'tags', 'תגיות', 'tags', 1, 0, 9, NULL),
       ('routes', 'created_at', 'נוצר', NULL, 0, 1, 90, NULL),
-      ('closures', '', 'סגירות', NULL, 0, 0, 4, NULL),
+      ('closures', '', 'סגירות', NULL, 0, 0, 4, '{"labelCol":"site_id","list":["start","name","area"]}'),
+      ('closures', 'start', 'התחלה', 'date', 0, 0, 2, NULL),
       ('gear', '', 'ציוד', NULL, 0, 0, 3,'{"lead":"quantity","list":["manufactured","notes"],"sort":"name"}'),
       ('gear', 'quantity', 'כמות', NULL, 0, 0, 2, NULL),
       ('gear', 'manufactured', 'תאריך יצור', 'date', 0, 0, 3, NULL),
@@ -199,6 +202,18 @@ try {
   await page.fill('#f-notes', 'בדיקה\nsecond line');
   await page.click('#save'); await page.waitForSelector('.row-title');
   check('edit is saved and shown', (await text('.lead.big')) === '6b+' && /בדיקה\nsecond line/.test(await text('.fields')));
+
+  // 4b. a table titled by the row it points at
+  await page.goto(URL0 + '#/t/closures'); await page.waitForSelector('.lines .line');
+  const inList = (await text('.line-name')) + ' | ' + (await text('.line-meta'));
+  await page.goto(URL0 + '#/t/closures/1'); await page.waitForSelector('.row-title');
+  const onOwnPage = (await text('.row-title')) + ' | ' + await page.locator('.field a[href="#/t/sites/2"]').count();
+  await page.goto(URL0 + '#/t/sites/2'); await page.waitForSelector('.row-title');
+  const underSite = await page.locator('section.block', { has: page.locator('a[href^="#/t/closures/new"]') }).locator('.line').innerText();
+  check('a line titled by a linked row shows that row\'s name; under that row it shows the next fact and nothing the row already says',
+    /^Sample Wall \| .*2026.*Nesting season.*South/s.test(inList) && onOwnPage === 'Sample Wall | 1'
+    && /2026/.test(underSite) && /Nesting season/.test(underSite) && !/Sample Wall|South|2026-02-01/.test(underSite),
+    [inList, onOwnPage, underSite].join(' / ').replace(/\n/g, ' '));
 
   // 5. add a route from a site page
   await page.goto(URL0 + '#/t/sites'); await page.waitForSelector('.lines .line');
