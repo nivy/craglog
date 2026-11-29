@@ -34,7 +34,8 @@ const AIRTABLE = {
   ],
 };
 
-// 3 sites, 8 routes (4 at SITE, 3 with status Redpoint), 2 gear rows.
+// 3 sites, 8 routes (4 at SITE, 3 with status Redpoint), 2 gear rows, 1 closure.
+// closures sorts before routes by name but is positioned after it.
 function buildSeed(file) {
   fs.rmSync(file, { force: true });
   const db = new DatabaseSync(file);
@@ -52,6 +53,8 @@ function buildSeed(file) {
     CREATE TABLE gear (
       id INTEGER PRIMARY KEY, name TEXT NOT NULL, quantity INTEGER, manufactured TEXT, status TEXT, notes TEXT,
       created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')), airtable_id TEXT UNIQUE);
+    CREATE TABLE closures (
+      id INTEGER PRIMARY KEY, name TEXT NOT NULL, site_id INTEGER REFERENCES sites(id) ON DELETE SET NULL);
     CREATE TABLE _ui (
       tbl TEXT NOT NULL, col TEXT NOT NULL DEFAULT '', label TEXT, widget TEXT,
       facet INTEGER DEFAULT 0, hidden INTEGER DEFAULT 0, position INTEGER, options TEXT,
@@ -75,6 +78,7 @@ Topo https://example.org/topo', 'recRoute5'),
     INSERT INTO gear (name, quantity, manufactured, status, notes) VALUES
       ('Rope 70 m', 1, '2024-05-01', 'OK', NULL),
       ('Quickdraws', 12, '2022-09-15', 'OK', 'Two are worn');
+    INSERT INTO closures (name, site_id) VALUES ('Nesting season', 2);
 
     INSERT INTO _ui (tbl, col, label, widget, facet, hidden, position, options) VALUES
       ('sites', '', 'אתרי טיפוס', NULL, 0, 0, 1, '{"lead":"count:routes.site_id","list":["name_en"],"sort":"name","filesFirst":true}'),
@@ -99,7 +103,8 @@ Topo https://example.org/topo', 'recRoute5'),
       ('routes', 'notes', 'Notes', 'textarea', 0, 0, 8, NULL),
       ('routes', 'created_at', 'נוצר', NULL, 0, 1, 90, NULL),
       ('routes', 'airtable_id', NULL, NULL, 0, 1, 91, NULL),
-      ('gear', '', 'ציוד', NULL, 0, 0, 3, '{"lead":"quantity","list":["manufactured","notes"],"sort":"name"}'),
+      ('closures', '', 'סגירות', NULL, 0, 0, 4, NULL),
+      ('gear', '', 'ציוד', NULL, 0, 0, 3,'{"lead":"quantity","list":["manufactured","notes"],"sort":"name"}'),
       ('gear', 'quantity', 'כמות', NULL, 0, 0, 2, NULL),
       ('gear', 'manufactured', 'תאריך יצור', 'date', 0, 0, 3, NULL),
       ('gear', 'status', 'Status', 'select', 1, 0, 4, NULL),
@@ -200,7 +205,7 @@ try {
   // 2. import the seed database
   await page.setInputFiles('#import-input', SEED);
   await page.waitForSelector('.lines .line');
-  check('home lists three tables with counts', await homeCounts() === '3,8,2', await homeCounts());
+  check('home lists four tables with counts', await homeCounts() === '3,8,2,1', await homeCounts());
   check('interface switched to Hebrew, right to left', await page.evaluate(() => document.documentElement.dir) === 'rtl');
   await shot('02-home');
 
@@ -235,6 +240,8 @@ try {
   await shot('06-sites');
   await page.locator('.line', { hasText: SITE }).click(); await page.waitForSelector('.row-title');
   check('site page lists its 4 routes', await page.locator('section.block .lines .line').count() === 4);
+  const linked = (await page.locator('section.block h2 a.icon-btn').evaluateAll((as) => as.map((a) => a.hash.split('/')[2]))).join(',');
+  check('linked lists follow the table order, not the table names', linked === 'routes,closures', linked);
   check('coordinates give Waze and Maps links', await page.locator('.geo a[href="https://waze.com/ul?ll=31.5,35.4&navigate=yes"]').count() === 1 && await page.locator('.geo a[href="https://www.google.com/maps/search/?api=1&query=31.5%2C35.4"]').count() === 1);
   check('files come before the linked rows when the table asks for it', await page.evaluate(() => !!(document.querySelector('#file-input').compareDocumentPosition(document.querySelector('section.block .lines')) & Node.DOCUMENT_POSITION_FOLLOWING)));
   check('an empty files section shows no stray text', !/null|undefined/.test(await page.locator('section.block', { has: page.locator('#file-input') }).innerText()));
@@ -314,7 +321,7 @@ try {
   execFileSync('unzip', ['-q', zipPath, '-d', tmp]); fs.writeFileSync(path.join(tmp, 'files', 'orphan.bin'), 'x'); execFileSync('zip', ['-q', '-r', '-9', rezip, '.'], { cwd: tmp });
   await page.goto(URL0 + '#/settings'); await page.waitForSelector('#import-input', { state: 'attached' });
   await page.setInputFiles('#import-input', rezip); await page.click('#confirm-ok'); await page.waitForSelector('.lines .line');
-  check('a backup re-zipped with compression imports', await homeCounts() === '3,9,2', await homeCounts());
+  check('a backup re-zipped with compression imports', await homeCounts() === '3,9,2,1', await homeCounts());
   await page.goto(URL0 + '#/settings'); await page.waitForSelector('#import-input', { state: 'attached' });
   await page.setInputFiles('#import-input', pdfPath); await page.click('#confirm-ok'); await page.waitForTimeout(500);
   const refused = await text('.settings .status:not(:empty)');

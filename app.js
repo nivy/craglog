@@ -234,7 +234,8 @@ async function loadSchema() {
       options: parseJson(u.options, {}), fk: fk ? { table: fk.ref } : null,
     });
   }
-  for (const T of tables.values()) {
+  S.schema = [...tables.values()].sort((a, b) => a.position - b.position || a.name.localeCompare(b.name));
+  for (const T of S.schema) { // in display order, so the linked lists on a row page follow it too
     T.cols.sort((a, b) => a.position - b.position);
     const named = T.cols.find((c) => /^(name|title)$/i.test(c.name));
     const firstText = T.cols.find((c) => c.kind === 'text' && !c.pk);
@@ -244,7 +245,6 @@ async function loadSchema() {
       else if (c.fk) { c.fk = null; c.kind = 'number'; }
     }
   }
-  S.schema = [...tables.values()].sort((a, b) => a.position - b.position || a.name.localeCompare(b.name));
   const lang = S.meta.lang || S.browserLang;
   S.lang = STRINGS[lang] ? lang : 'en';
   document.documentElement.lang = S.lang;
