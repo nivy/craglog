@@ -394,16 +394,18 @@ function download(file) {
 // tint along the line, in fractions of the picture. It is drawn over the picture, never into it.
 function markedPicture(url, f) {
   const box = h('div.marked', { role: 'img', 'aria-label': f.filename });
+  const plain = () => box.replaceChildren(h('img', { src: url, alt: f.filename }));
   const img = new Image();
+  img.onerror = plain;
   img.onload = () => {
     const w = img.naturalWidth, ht = img.naturalHeight;
-    let line = [];
-    try { line = JSON.parse(f.line) || []; } catch (e) { /* no line */ }
-    const points = line.map(([x, y]) => `${x * w},${y * ht}`).join(' ');
+    if (!w) return plain();
+    let points = '';
+    try { points = JSON.parse(f.line).map(([x, y]) => `${x * w},${y * ht}`).join(' '); } catch (e) { /* no usable line */ }
     box.innerHTML = `<svg viewBox="0 0 ${w} ${ht}"><image href="${url}" width="${w}" height="${ht}"/>`
       + '<g class="mark" fill="none" stroke-linecap="round" stroke-linejoin="round">'
       + (points ? `<polyline points="${points}" stroke-width="${w * 0.009}" opacity="0.4"/>` : '')
-      + (f.x === null ? '' : `<circle cx="${f.x * w}" cy="${f.y * ht}" r="${w * 0.014}" stroke-width="${w * 0.0026}"/>`)
+      + (f.x === null || f.y === null ? '' : `<circle cx="${f.x * w}" cy="${f.y * ht}" r="${w * 0.014}" stroke-width="${w * 0.0026}"/>`)
       + '</g></svg>';
   };
   img.src = url;
@@ -413,7 +415,7 @@ function markedPicture(url, f) {
 function fileViewer(f, file, onDeleted) {
   const isImage = file && /^image\//.test(file.type || f.mime || '');
   const url = file ? URL.createObjectURL(file) : null;
-  const picture = isImage && f.marked && (f.x !== null || f.line) ? markedPicture(url, f) : null;
+  const picture = isImage && (f.x != null || f.line) ? markedPicture(url, f) : null;
   const toggle = picture && h('button.btn.ghost', {
     type: 'button', id: 'viewer-mark', 'aria-pressed': 'true',
     onclick: () => toggle.setAttribute('aria-pressed', String(!picture.classList.toggle('mark-off'))),
@@ -429,8 +431,8 @@ function fileViewer(f, file, onDeleted) {
         onclick: () => shareOrDownload(new File([file], f.filename, { type: file.type || f.mime || 'application/octet-stream' })),
       }, t('share')) : null,
       toggle,
-      // A marked picture belongs to another row; it is deleted there.
-      f.marked ? null : h('button.btn.ghost.danger-text', {
+      // A picture stored on another row is deleted there.
+      f.borrowed ? null : h('button.btn.ghost.danger-text', {
         type: 'button', id: 'viewer-delete',
         onclick: async () => {
           if (!(await confirmSheet(t('deleteFileConfirm'), t('deleteFile')))) return;
@@ -453,7 +455,8 @@ function fileViewer(f, file, onDeleted) {
 async function filesSection(T, id) {
   const box = h('section.block');
   async function refresh() {
-    const marked = await rows(`SELECT f.*, m.x, m.y, m.line, 1 AS marked FROM _marks m JOIN _files f ON f.id = m.file_id
+    const marked = await rows(`SELECT f.*, m.x, m.y, m.line, f.tbl <> m.tbl OR f.row_id <> m.row_id AS borrowed
+      FROM _marks m JOIN _files f ON f.id = m.file_id
       WHERE m.tbl = ? AND m.row_id = ? ORDER BY m.id`, [T.name, id]);
     const own = await rows('SELECT * FROM _files WHERE tbl = ? AND row_id = ? ORDER BY id', [T.name, id]);
     const list = [...marked, ...own.filter((f) => !marked.some((m) => m.id === f.id))];
