@@ -47,7 +47,7 @@ function buildSeed(file) {
     CREATE TABLE routes (
       id INTEGER PRIMARY KEY, name TEXT NOT NULL,
       site_id INTEGER REFERENCES sites(id) ON DELETE SET NULL,
-      sector TEXT, number INTEGER, grade TEXT, date TEXT, status TEXT, notes TEXT,
+      sector TEXT, number INTEGER, grade TEXT, date TEXT, status TEXT, notes TEXT, tags TEXT,
       created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')), airtable_id TEXT UNIQUE);
     CREATE INDEX routes_site ON routes(site_id);
     CREATE TABLE gear (
@@ -79,6 +79,9 @@ Topo https://example.org/topo', 'recRoute5'),
       ('Rope 70 m', 1, '2024-05-01', 'OK', NULL),
       ('Quickdraws', 12, '2022-09-15', 'OK', 'Two are worn');
     INSERT INTO closures (name, site_id) VALUES ('Nesting season', 2);
+    UPDATE routes SET tags = 'crack, shade' WHERE name = 'Long Reach';
+    UPDATE routes SET tags = 'shade' WHERE name = 'Crimp Parade';
+    UPDATE routes SET tags = 'no shade' WHERE name = 'Pocket Line';
 
     INSERT INTO _ui (tbl, col, label, widget, facet, hidden, position, options) VALUES
       ('sites', '', 'אתרי טיפוס', NULL, 0, 0, 1, '{"lead":"count:routes.site_id","list":["name_en"],"sort":"name","filesFirst":true}'),
@@ -101,6 +104,7 @@ Topo https://example.org/topo', 'recRoute5'),
       ('routes', 'date', 'תאריך', 'date', 0, 0, 6, NULL),
       ('routes', 'status', 'Status', 'select', 1, 0, 7, '{"choices":["on-sight","Flash","Redpoint","project","Todo"]}'),
       ('routes', 'notes', 'Notes', 'textarea', 0, 0, 8, NULL),
+      ('routes', 'tags', 'תגיות', 'tags', 1, 0, 9, NULL),
       ('routes', 'created_at', 'נוצר', NULL, 0, 1, 90, NULL),
       ('routes', 'airtable_id', NULL, NULL, 0, 1, 91, NULL),
       ('closures', '', 'סגירות', NULL, 0, 0, 4, NULL),
@@ -217,6 +221,9 @@ try {
   check('status facet filters to 3 of 8', await rowCount() === '3/8', await rowCount());
   check('filter is kept in the address', /f\.status=Redpoint/.test(page.url()));
   await page.locator('.chip.on').click(); await settle();
+  await page.locator('.chip', { has: page.getByText('shade', { exact: true }) }).click(); await settle();
+  check('tag filter finds the 2 rows carrying that label', await rowCount() === '2/8', await rowCount());
+  await page.locator('.chip.on').click(); await settle();
   await page.fill('#search', 'צוק'); await page.waitForTimeout(450);
   check('search matches the linked site name (4 routes)', await rowCount() === '4/8', await rowCount());
   await page.fill('#search', 'knee bar'); await page.waitForTimeout(450);
@@ -257,8 +264,12 @@ try {
   await page.selectOption('#f-sector', '\u0000new'); await page.fill('#f-sector-new', 'New sector');
   await page.selectOption('#f-status', 'Todo');
   await page.fill('#f-date', '2026-11-16');
+  await page.locator('.form .chip', { hasText: 'crack' }).click(); await page.fill('#f-tags', 'multipitch,crack');
+  await shot('07b-new-route');
   await page.click('#save'); await page.waitForSelector('.row-title');
   check('new route is created', (await text('.row-title')) === 'Test route');
+  const tags = (await page.locator('.tags .pill').allInnerTexts()).join('|');
+  check('labels picked and typed are saved once each', tags === 'crack|multipitch', tags);
   const newRouteUrl = page.url();
 
   // 6. attach files

@@ -80,6 +80,13 @@ function hue(text) {
 function pill(text) {
   return h('span.pill', { style: `--hue:${hue(text)}` }, bdi(text));
 }
+// A tags column holds its labels as text, "a, b".
+const tagList = (v) => [...new Set(String(v ?? '').split(',').map((s) => s.trim()).filter(Boolean))];
+function tagCounts(values) {
+  const counts = new Map();
+  for (const v of values) for (const tag of tagList(v)) counts.set(tag, (counts.get(tag) || 0) + 1);
+  return [...counts].map(([v, n]) => ({ v, n })).sort((a, b) => b.n - a.n || a.v.localeCompare(b.v));
+}
 
 // Text with clickable links and preserved line breaks.
 function richText(text) {
@@ -294,6 +301,7 @@ function line(T, r, maps) {
     if (v === null || v === undefined || v === '') continue;
     if (c.kind === 'fk') metaEls.push(h('span', {}, bdi(maps[c.fk.table]?.get(v) ?? '#' + v)));
     else if (c.kind === 'select' && c.facet) metaEls.push(pill(v));
+    else if (c.kind === 'tags') metaEls.push(...tagList(v).map(pill));
     else if (c.kind === 'date') metaEls.push(h('span.num', {}, fmtDate(v)));
     else metaEls.push(h('span', {}, bdi(String(v).split('\n')[0].slice(0, 60))));
   }
@@ -543,7 +551,9 @@ async function viewTable(T, params) {
     for (const [col, v] of Object.entries(state.filters)) {
       if (col === skip) continue;
       if (v === NULLV) parts.push(`(${qi(col)} IS NULL OR ${qi(col)} = '')`);
-      else { parts.push(`${qi(col)} = ?`); bind.push(v); }
+      else if (T.cols.find((c) => c.name === col)?.kind === 'tags') {
+        parts.push(`instr(',' || replace(${qi(col)}, ', ', ',') || ',', ',' || ? || ',') > 0`); bind.push(v);
+      } else { parts.push(`${qi(col)} = ?`); bind.push(v); }
     }
     return { sql: parts.length ? ' WHERE ' + parts.join(' AND ') : '', bind };
   }
@@ -581,8 +591,10 @@ async function viewTable(T, params) {
     for (const c of facetCols) {
       const fw = where(c.name);
       const order = c.options.facetSort === 'value' ? 'v IS NULL, v' : 'n DESC, v';
-      const vals = await rows(
-        `SELECT ${qi(c.name)} AS v, count(*) AS n FROM ${qi(T.name)}${fw.sql} GROUP BY 1 ORDER BY ${order}`, fw.bind);
+      const vals = c.kind === 'tags'
+        ? tagCounts((await rows(`SELECT ${qi(c.name)} AS v FROM ${qi(T.name)}${fw.sql}`, fw.bind)).map((r) => r.v))
+        : await rows(
+          `SELECT ${qi(c.name)} AS v, count(*) AS n FROM ${qi(T.name)}${fw.sql} GROUP BY 1 ORDER BY ${order}`, fw.bind);
       if (!vals.length) continue;
       const chips = vals.map(({ v, n }) => {
         const key = v === null || v === '' ? NULLV : String(v);
@@ -655,6 +667,7 @@ async function viewRow(T, id) {
       const R = table(c.fk.table);
       body = h('a', { href: `#/t/${encodeURIComponent(R.name)}/${v}` }, bdi(maps[R.name]?.get(v) ?? '#' + v));
     } else if (c.kind === 'select' && c.facet) body = pill(v);
+    else if (c.kind === 'tags') body = h('div.tags', {}, tagList(v).map(pill));
     else if (c.kind === 'date') body = h('span.num', {}, fmtDate(v));
     else if (c.kind === 'number') body = h('span.num', {}, v);
     else if (c.kind === 'geo') body = geoLinks(v);
@@ -759,6 +772,25 @@ async function viewEdit(T, id, params) {
         const v = sel.value === '\u0000new' ? custom.value.trim() : sel.value;
         return v === '' ? null : v;
       };
+    } else if (c.kind === 'tags') {
+      const on = new Set(tagList(cur));
+      const used = await exec(`SELECT ${qi(c.name)} FROM ${qi(T.name)} WHERE ${qi(c.name)} <> ''`);
+      const known = new Set([...(c.options.choices || []), ...tagCounts(used.rows.map(([v]) => v)).map((x) => x.v), ...on]);
+      const extra = h('input', { id: inputId, type: 'text', dir: 'auto', autocomplete: 'off', placeholder: t('newTags') });
+      control = h('div.stack', {},
+        known.size ? h('div.tags', {}, [...known].map((tag) => {
+          const chip = h('button.chip' + (on.has(tag) ? '.on' : ''), {
+            type: 'button', 'aria-pressed': String(on.has(tag)),
+            onclick: () => {
+              if (!on.delete(tag)) on.add(tag);
+              chip.classList.toggle('on', on.has(tag));
+              chip.setAttribute('aria-pressed', String(on.has(tag)));
+            },
+          }, bdi(tag));
+          return chip;
+        })) : null,
+        extra);
+      getters[c.name] = () => [...new Set([...on, ...tagList(extra.value)])].join(', ') || null;
     } else if (c.kind === 'textarea') {
       control = h('textarea', { id: inputId, rows: Math.min(14, Math.max(3, String(cur).split('\n').length + 1)), dir: 'auto', value: cur });
       getters[c.name] = () => (control.value === '' ? null : control.value);
