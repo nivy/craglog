@@ -5,18 +5,18 @@
 import { STRINGS } from './strings.js';
 import { zipBlob, unzip } from './zip.js';
 
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 const NULLV = '__null__';
 const PAGE = 100;
 
 // ---------------------------------------------------------------- helpers
 
-const S = { schema: null, meta: {}, lang: 'en', browserLang: 'en', sqlite: '', sqlText: '' };
+const S = { schema: null, meta: {}, sqlite: '', sqlText: '' };
 let blobUrls = [];
 let renderSeq = 0;
 
 function t(key, vars) {
-  let s = (STRINGS[S.lang] && STRINGS[S.lang][key]) || STRINGS.en[key] || key;
+  let s = STRINGS[key] || key;
   if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll('{' + k + '}', v);
   return s;
 }
@@ -69,7 +69,7 @@ function fmtDate(v) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v));
   if (!m) return String(v);
   const d = new Date(+m[1], +m[2] - 1, +m[3]);
-  return d.toLocaleDateString(S.lang === 'he' ? 'he-IL' : 'en-GB', { year: 'numeric', month: 'short', day: 'numeric' });
+  return d.toLocaleDateString('he-IL', { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
 function hue(text) {
@@ -184,7 +184,7 @@ async function ensureAppTables() {
     CREATE TABLE IF NOT EXISTS _files (
       id INTEGER PRIMARY KEY, tbl TEXT NOT NULL, row_id INTEGER NOT NULL, filename TEXT NOT NULL,
       mime TEXT, size INTEGER, path TEXT NOT NULL,
-      created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')), airtable_id TEXT UNIQUE);
+      created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')));
     CREATE INDEX IF NOT EXISTS files_row ON _files(tbl, row_id);`);
 }
 
@@ -252,10 +252,6 @@ async function loadSchema() {
       else if (c.fk) { c.fk = null; c.kind = 'number'; }
     }
   }
-  const lang = S.meta.lang || S.browserLang;
-  S.lang = STRINGS[lang] ? lang : 'en';
-  document.documentElement.lang = S.lang;
-  document.documentElement.dir = S.lang === 'he' ? 'rtl' : 'ltr';
   document.title = S.meta.title || t('appName');
   for (const el of document.querySelectorAll('[data-t]')) el.textContent = t(el.dataset.t);
 }
@@ -357,11 +353,11 @@ async function prepareImage(file) {
   }
 }
 
-async function storeFile(tbl, rowId, file, airtableId = null) {
+async function storeFile(tbl, rowId, file) {
   const path = newPath(file.name);
   await rpc('writeFile', { path, blob: file });
-  await exec('INSERT INTO _files (tbl, row_id, filename, mime, size, path, airtable_id) VALUES (?,?,?,?,?,?,?)',
-    [tbl, rowId, file.name || path, file.type || null, file.size, path, airtableId]);
+  await exec('INSERT INTO _files (tbl, row_id, filename, mime, size, path) VALUES (?,?,?,?,?,?)',
+    [tbl, rowId, file.name || path, file.type || null, file.size, path]);
 }
 
 async function deleteFileRow(f) {
@@ -884,7 +880,7 @@ async function viewSql() {
   return { title: t('sql'), node };
 }
 
-// ---------------------------------------------------------------- backup, restore, Airtable
+// ---------------------------------------------------------------- backup, restore
 
 function stamp() {
   const d = new Date();
@@ -938,70 +934,6 @@ async function importFile(file, onProgress) {
   await loadSchema();
 }
 
-async function airtableFetch(token, overwrite, log) {
-  const map = parseJson(S.meta.airtable, null);
-  if (!map) throw new Error(t('airtableNoMap'));
-  const api = map.apiBase || 'https://api.airtable.com/v0';
-  const stats = { files: 0, rows: 0, failed: 0 };
-  const downloads = [];
-  for (const m of map.tables) {
-    const T = table(m.table);
-    if (!T) continue;
-    log(t('airtableReading', { table: T.label }));
-    let offset = '';
-    do {
-      const url = `${api}/${map.baseId}/${m.tableId}?pageSize=100&returnFieldsByFieldId=true${offset ? '&offset=' + encodeURIComponent(offset) : ''}`;
-      const res = await fetch(url, { headers: { Authorization: 'Bearer ' + token } });
-      if (res.status === 401 || res.status === 403) throw new Error(t('airtableAuth', { status: res.status }));
-      if (!res.ok) throw new Error('Airtable ' + res.status);
-      const page = await res.json();
-      for (const rec of page.records) {
-        const vals = {};
-        for (const [col, fld] of Object.entries(m.fields || {})) {
-          const v = rec.fields[fld];
-          vals[col] = v === undefined ? null : typeof v === 'object' && v !== null ? (v.name ?? JSON.stringify(v)) : v;
-        }
-        for (const [col, link] of Object.entries(m.links || {})) {
-          const first = (rec.fields[link.field] || [])[0];
-          vals[col] = first ? await value(`SELECT rowid FROM ${qi(link.table)} WHERE airtable_id = ?`, [first]) : null;
-        }
-        const names = Object.keys(vals);
-        let rowId = await value(`SELECT rowid FROM ${qi(T.name)} WHERE airtable_id = ?`, [rec.id]);
-        if (rowId === null) {
-          const r = await exec(
-            `INSERT INTO ${qi(T.name)} (${[...names, 'airtable_id'].map(qi).join(', ')}) VALUES (${names.map(() => '?').join(', ')}, ?)`,
-            [...names.map((n) => vals[n]), rec.id]);
-          rowId = r.lastId;
-          stats.rows++;
-        } else if (overwrite) {
-          await exec(`UPDATE ${qi(T.name)} SET ${names.map((n) => qi(n) + ' = ?').join(', ')} WHERE rowid = ?`, [...names.map((n) => vals[n]), rowId]);
-        }
-        for (const fld of m.attachments || []) {
-          for (const att of rec.fields[fld] || []) {
-            if ((await value('SELECT count(*) FROM _files WHERE airtable_id = ?', [att.id])) === 0) downloads.push({ tbl: T.name, rowId, att });
-          }
-        }
-      }
-      offset = page.offset || '';
-    } while (offset);
-  }
-  let n = 0;
-  for (const d of downloads) {
-    log(t('airtableFile', { a: ++n, b: downloads.length }));
-    try {
-      const res = await fetch(d.att.url);
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const blob = await res.blob();
-      await storeFile(d.tbl, d.rowId, new File([blob], d.att.filename, { type: d.att.type || blob.type }), d.att.id);
-      stats.files++;
-    } catch (e) {
-      stats.failed++;
-    }
-  }
-  if (stats.files || stats.rows || overwrite) await markDirty();
-  return stats;
-}
-
 async function viewSettings() {
   const node = h('div.settings');
 
@@ -1009,7 +941,7 @@ async function viewSettings() {
   const backupStatus = h('p.status', { role: 'status' });
   const saveSlot = h('div');
   const dirty = +S.meta.dirty || 0;
-  const last = S.meta.last_backup ? new Date(S.meta.last_backup).toLocaleString(S.lang === 'he' ? 'he-IL' : 'en-GB') : t('never');
+  const last = S.meta.last_backup ? new Date(S.meta.last_backup).toLocaleString('he-IL') : t('never');
   async function prepare(withFiles) {
     saveSlot.replaceChildren();
     backupStatus.textContent = t('preparing', { a: 0, b: 1 });
@@ -1038,33 +970,6 @@ async function viewSettings() {
   // Restore
   node.append(h('section.block', {}, h('h2', {}, t('restoreTitle')), h('p', {}, t('restoreText')), importButton(t('restoreBtn'), '')));
 
-  // Airtable
-  if (S.meta.airtable) {
-    const token = h('input', { type: 'password', autocomplete: 'off', placeholder: 'pat…', dir: 'ltr', id: 'at-token', 'aria-label': t('airtableToken') });
-    const over = h('input', { type: 'checkbox', id: 'at-over' });
-    const status = h('p.status', { role: 'status', id: 'at-status' });
-    const start = h('button.btn', {
-      type: 'button', id: 'at-start',
-      onclick: async () => {
-        if (!token.value.trim()) { token.focus(); return; }
-        start.disabled = true;
-        try {
-          const s = await airtableFetch(token.value.trim(), over.checked, (m) => { status.textContent = m; });
-          status.textContent = t('airtableDone', s);
-          token.value = '';
-        } catch (e) {
-          status.textContent = e.message;
-        }
-        start.disabled = false;
-      },
-    }, t('airtableStart'));
-    node.append(h('section.block', {},
-      h('h2', {}, t('airtableTitle')),
-      h('p', {}, t('airtableText')),
-      h('div.stack', {}, token, h('label.check', {}, over, ' ', t('airtableOverwrite')), start),
-      status));
-  }
-
   // Storage
   const est = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : {};
   const persisted = navigator.storage && navigator.storage.persisted ? await navigator.storage.persisted() : false;
@@ -1074,13 +979,6 @@ async function viewSettings() {
     h('p', {}, t('storageUsed', { used: fmtBytes(est.usage || 0) })),
     h('p', {}, t('storageProtected', { v: persisted ? t('yes') : t('no') })),
     h('p', {}, t('storageOffline', { v: offline ? t('yes') : t('notYet') }))));
-
-  // Language
-  const langSel = h('select', {
-    id: 'lang',
-    onchange: async () => { await setMeta('lang', langSel.value); await loadSchema(); render(); },
-  }, h('option', { value: 'en', selected: S.lang === 'en' }, 'English'), h('option', { value: 'he', selected: S.lang === 'he' }, 'עברית'));
-  node.append(h('section.block', {}, h('h2', {}, h('label', { for: 'lang' }, t('language'))), langSel));
 
   // Erase
   node.append(h('section.block', {},
@@ -1150,8 +1048,6 @@ function fatal(message, detail) {
 }
 
 async function start() {
-  S.browserLang = (navigator.language || 'en').startsWith('he') ? 'he' : 'en';
-  S.lang = S.browserLang;
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
   if (navigator.locks) {
     const free = await new Promise((res) => {

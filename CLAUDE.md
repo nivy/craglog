@@ -18,8 +18,8 @@ SQLite file kept on the device. It is hosted as static files on GitHub Pages
 - **No build step, no CDN.** Plain ES modules served as they are. Every file
   the app needs is in this repository and listed in `ASSETS` in `sw.js`.
   A new file that is not added to `ASSETS` will be missing offline.
-- **Both languages.** Every interface string goes in `strings.js` in English
-  and Hebrew. Use CSS logical properties (`padding-inline`, `inset-inline`,
+- **Hebrew, right to left.** Every interface string goes in `strings.js`.
+  Use CSS logical properties (`padding-inline`, `inset-inline`,
   `text-align: start`) so right-to-left keeps working. Wrap single-line data
   values in `<bdi>`; use `dir="auto"` on multi-line text.
 - **Storage names are permanent.** The OPFS folder `craglog/`, the database
@@ -31,10 +31,10 @@ SQLite file kept on the device. It is hosted as static files on GitHub Pages
 | File | Role |
 | --- | --- |
 | `index.html`, `style.css` | Shell: header, bottom nav, design tokens |
-| `app.js` | Schema loading, router, all views, backup, restore, Airtable fetch |
+| `app.js` | Schema loading, router, all views, backup, restore |
 | `db-worker.js` | Module worker: owns SQLite and writes attachment files |
 | `zip.js` | Dependency-free zip writer (stored) and reader (stored + deflate) |
-| `strings.js` | Interface text, `en` and `he` |
+| `strings.js` | Interface text, in Hebrew |
 | `sw.js` | Service worker: answers from cache, refreshes in the background |
 | `lib/sqlite/` | `@sqlite.org/sqlite-wasm` 3.54.1, copied from its `dist/` |
 | `fonts/` | IBM Plex Sans Hebrew, hebrew + latin subsets, 400 and 600 |
@@ -69,15 +69,14 @@ cd tests && npm install && npm test
 ```
 
 `tests/test.mjs` is an end-to-end run in headless Chrome at phone size
-(42 checks: import, facets, search, edit, tags, coordinates, attachments, reload, offline,
-backup/erase/restore, Airtable fetch against a stand-in API, delete, language,
-second tab). It builds its own small synthetic logbook (`buildSeed()`), so it
+(36 checks: import, facets, search, edit, tags, coordinates, attachments, reload, offline,
+backup/erase/restore, delete, second tab). It builds its own small synthetic logbook (`buildSeed()`), so it
 needs no private data. It needs Node 22.13+ (`node:sqlite`), Google Chrome and
-`zip`/`unzip`, and uses ports 8765 and 8766. Screenshots and the generated
+`zip`/`unzip`, and uses port 8765. Screenshots and the generated
 files land in `tests/out/`, which is git-ignored. Keep the fixture synthetic:
 no real rows or Airtable ids.
 
-When changing layout, take screenshots at 390×844 in both languages and in
+When changing layout, take screenshots at 390×844 in light and in
 dark mode (the test saves these), and check that nothing is wider than the
 viewport (a wide element once blanked the whole page in right-to-left).
 
@@ -92,6 +91,4 @@ up on the launch after their next online launch.
   The open questions there: import in the Home Screen app, data surviving a
   full close and an offline relaunch, adding a photo, and
   Settings → Storage showing "yes" twice.
-- The Airtable fetch has only run against a stand-in API. Airtable may refuse
-  attachment downloads from a browser.
 - Next work is in `docs/ROADMAP.md`.

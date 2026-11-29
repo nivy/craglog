@@ -22,7 +22,7 @@ v1. "Verified" means checked in the named source on 2026-11-17.
 1. **iPhone test of v1** (see "State of things" in `CLAUDE.md`). Everything
    below rests on on-device storage working there.
 2. ~~**Committable tests.**~~ Done: `tests/test.mjs` builds a small synthetic
-   logbook itself and the stand-in Airtable API uses made-up ids.
+   logbook itself.
 
 ## 1. Cloud sync of the personal database: Dropbox
 

@@ -92,25 +92,13 @@ Google Maps copies), and the row page adds links that open the point in Waze
 and in Google Maps.
 
 Other `_` tables: `_files` (one row per attachment: table, row id, file name,
-stored path) and `_meta` (key/value: `title`, `lang` = `en` or `he`,
-`last_backup`, `dirty`, and an optional `airtable` mapping).
+stored path) and `_meta` (key/value: `title`, `last_backup`,
+`dirty`).
+
+The interface is in Hebrew, right to left.
 
 New tables and columns can be created from the SQL page; the interface picks
 them up at once.
-
-## Fetching attachments from Airtable
-
-If `_meta` holds an `airtable` mapping (base id, table ids, field ids),
-Settings shows an Airtable section. Paste a personal access token with the
-`data.records:read` scope for that base. The app reads each table through the
-Airtable API, adds rows it does not have yet (matched on `airtable_id`), and
-downloads attachments it does not have yet. Existing text is left alone unless
-the overwrite box is ticked. The token is not stored.
-
-This path was tested against a stand-in for the Airtable API, not against
-Airtable itself. If Airtable's servers refuse browser downloads, the result
-line reports failed downloads; in that case add the files by hand from each
-row's Files section.
 
 ## Limits
 
