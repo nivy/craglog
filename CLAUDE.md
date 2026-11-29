@@ -71,7 +71,7 @@ cd tests && npm install && npm test
 ```
 
 `tests/test.mjs` is an end-to-end run in headless Chrome at phone size
-(38 checks: import, facets, search, edit, linked titles, tags, coordinates, attachments, marks, reload, offline,
+(39 checks: import, facets, search, edit, linked titles, tags, coordinates, attachments, marks, reload, offline,
 backup/erase/restore, delete, second tab). It builds its own small synthetic logbook (`buildSeed()`), so it
 needs no private data. It needs Node 22.13+ (`node:sqlite`), Google Chrome and
 `zip`/`unzip`, and uses port 8765. Screenshots and the generated

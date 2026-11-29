@@ -262,6 +262,7 @@ async function loadSchema() {
 const table = (name) => S.schema.find((T) => T.name === name);
 
 // id -> label for every table that something links to (the data set is small).
+// ponytail: one level only; a table that links to a table titled by a link shows that link's number. Resolve through labelText if such a chain turns up.
 async function labelMaps(T) {
   const maps = {};
   for (const c of T.cols) {
@@ -294,9 +295,9 @@ function orderBy(T, sort) {
 function labelText(T, r, maps) {
   const v = r[T.labelCol];
   if (v === null || v === undefined || v === '') return '#' + r.__id;
-  const c = T.cols.find((x) => x.name === T.labelCol);
-  if (c.fk) return maps[c.fk.table]?.get(v) ?? '#' + v;
-  return c.kind === 'date' ? fmtDate(v) : v;
+  const c = T.cols.find((x) => x.name === T.labelCol); // absent for a generated column
+  if (c?.fk) return maps[c.fk.table]?.get(v) ?? '#' + v;
+  return c?.kind === 'date' ? fmtDate(v) : String(v).split('\n')[0];
 }
 
 // One guidebook-style line: a fixed lead column (grade, quantity, count),
