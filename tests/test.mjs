@@ -79,7 +79,7 @@ Topo https://example.org/topo', 'recRoute5'),
       ('Rope 70 m', 1, '2024-05-01', 'OK', NULL),
       ('Quickdraws', 12, '2022-09-15', 'OK', 'Two are worn');
     INSERT INTO closures (name, site_id) VALUES ('Nesting season', 2);
-    UPDATE routes SET tags = 'crack, shade' WHERE name = 'Long Reach';
+    UPDATE routes SET tags = ' crack ,shade ' WHERE name = 'Long Reach';
     UPDATE routes SET tags = 'shade' WHERE name = 'Crimp Parade';
     UPDATE routes SET tags = 'no shade' WHERE name = 'Pocket Line';
 

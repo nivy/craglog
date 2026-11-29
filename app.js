@@ -5,7 +5,7 @@
 import { STRINGS } from './strings.js';
 import { zipBlob, unzip } from './zip.js';
 
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
 const NULLV = '__null__';
 const PAGE = 100;
 
@@ -552,7 +552,8 @@ async function viewTable(T, params) {
       if (col === skip) continue;
       if (v === NULLV) parts.push(`(${qi(col)} IS NULL OR ${qi(col)} = '')`);
       else if (T.cols.find((c) => c.name === col)?.kind === 'tags') {
-        parts.push(`instr(',' || replace(${qi(col)}, ', ', ',') || ',', ',' || ? || ',') > 0`); bind.push(v);
+        // The form saves "a, b"; a hand-typed "a ,b" or "a,b" matches too.
+        parts.push(`instr(',' || replace(replace(trim(${qi(col)}), ' ,', ','), ', ', ',') || ',', ',' || ? || ',') > 0`); bind.push(v);
       } else { parts.push(`${qi(col)} = ?`); bind.push(v); }
     }
     return { sql: parts.length ? ' WHERE ' + parts.join(' AND ') : '', bind };
