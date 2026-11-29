@@ -2,7 +2,6 @@
 export const STRINGS = {
   appName: 'Craglog',
   tables: 'טבלאות',
-  sql: 'SQL',
   settings: 'הגדרות',
   back: 'חזרה',
   search: 'חיפוש',
@@ -42,10 +41,6 @@ export const STRINGS = {
   clearFilters: 'ניקוי סינון',
   empty: '(ריק)',
   required: 'חובה למלא: {label}.',
-  run: 'הרצה',
-  showSchema: 'הצגת הסכימה',
-  sqlPlaceholder: 'SELECT …',
-  rowsChanged: 'בוצע. {n} שורות השתנו.',
   backupTitle: 'גיבוי',
   backupText: 'הכול נשמר רק במכשיר הזה. כדאי לשמור קובץ גיבוי מדי פעם ולהחזיק אותו במקום אחר.',
   prepareBackup: 'הכנת גיבוי (מסד נתונים + קבצים)',
